@@ -1,0 +1,20 @@
+# Entorno y secretos
+.env
+.venv/
+venv/
+
+# Base de datos local
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editores / sistema
+.vscode/
+.idea/
+.DS_Store
