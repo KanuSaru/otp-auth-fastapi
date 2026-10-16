@@ -107,6 +107,7 @@ def test_login_cooldown_between_codes(client, outbox, monkeypatch):
 def test_email_failure_returns_503(client, monkeypatch):
     """Si el correo no sale, se responde 503 y se puede reintentar."""
     def broken_send(*_args, **_kwargs):
+        """Simula un servidor de correo caído."""
         raise email_service.EmailDeliveryError("SMTP caído")
 
     monkeypatch.setattr(email_service, "send_otp_email", broken_send)

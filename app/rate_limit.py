@@ -21,6 +21,7 @@ class RateLimiter:
     """Contador de peticiones por clave con ventana deslizante."""
 
     def __init__(self) -> None:
+        """Crea el diccionario de marcas de tiempo y el candado entre hilos."""
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()  # FastAPI atiende rutas síncronas en varios hilos
 
@@ -51,7 +52,7 @@ limiter = RateLimiter()
 
 
 def _client_ip(request: Request) -> str:
-    """IP del cliente. Detrás del proxy de Render, Uvicorn la toma de
+    """IP del cliente. Detrás del proxy de Railway, Uvicorn la toma de
     X-Forwarded-For gracias a ``--proxy-headers``."""
     return request.client.host if request.client else "unknown"
 
@@ -65,6 +66,7 @@ def rate_limit(limit: int, window_seconds: int):
     """
 
     def dependency(request: Request) -> None:
+        """Cuenta la petición y responde 429 si se superó el límite."""
         if not settings.rate_limit_enabled:
             return
         key = f"{request.url.path}:{_client_ip(request)}"

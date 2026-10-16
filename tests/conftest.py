@@ -55,6 +55,7 @@ def outbox(monkeypatch):
     sent: list[dict] = []
 
     def fake_send(to_email: str, full_name: str, code: str) -> None:
+        """Guarda el correo en la lista en vez de enviarlo."""
         sent.append({"to": to_email, "name": full_name, "code": code})
 
     monkeypatch.setattr(email_service, "send_otp_email", fake_send)

@@ -5,7 +5,7 @@ Backends disponibles (variable ``EMAIL_BACKEND``):
 * ``smtp``: usa ``smtplib`` de la librería estándar (lo que pide el parcial).
   Sirve con Gmail (contraseña de aplicación) o con cualquier relay SMTP.
 * ``brevo_api``: envía por HTTPS a la API de Brevo. Útil en hostings
-  gratuitos que bloquean los puertos SMTP (Render free, Railway Hobby).
+  gratuitos que bloquean los puertos SMTP, como Railway.
 * ``console``: escribe el correo en consola. Solo para desarrollo local;
   la app se niega a arrancar con este backend en producción.
 """

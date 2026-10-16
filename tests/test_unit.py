@@ -70,7 +70,7 @@ def test_jwt_expired_is_rejected(monkeypatch):
 
 def test_jwt_with_wrong_signature_is_rejected():
     """Un token firmado con otra llave es inválido."""
-    forged = jwt.encode({"sub": "1", "jti": "x", "type": "access", "exp": 9999999999}, "otra-llave", algorithm="HS256")
+    forged = jwt.encode({"sub": "1", "jti": "x", "type": "access", "exp": 9999999999}, "otra-llave-falsa-con-mas-de-32-caracteres", algorithm="HS256")
     with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(forged)
 

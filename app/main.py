@@ -105,5 +105,5 @@ def info() -> dict:
 
 @app.get("/health", tags=["Estado"])
 def health() -> dict:
-    """Chequeo de salud para el hosting (Render lo usa para saber si la app está viva)."""
+    """Chequeo de salud para el hosting (Railway lo usa para saber si la app está viva)."""
     return {"status": "ok"}
