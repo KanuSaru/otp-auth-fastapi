@@ -7,10 +7,11 @@ Ejecutar en local::
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
@@ -83,8 +84,21 @@ async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResp
 
 # ---------- Rutas básicas ----------
 
-@app.get("/", tags=["Estado"])
-def root() -> dict:
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    """Página web para usar la API sin Swagger (registro, login, OTP y perfil).
+
+    Se sirve desde el mismo servidor, así el navegador llama a la API en el
+    mismo dominio y no hace falta configurar CORS.
+    """
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/info", tags=["Estado"])
+def info() -> dict:
     """Información básica de la API."""
     return {"name": settings.app_name, "version": __version__, "docs": "/docs"}
 

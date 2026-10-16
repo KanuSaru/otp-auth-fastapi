@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso con código</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sage: #EEF3F1;      /* fondo */
+    --paper: #FFFFFF;     /* superficies */
+    --ink: #13261F;       /* texto */
+    --muted: #5B6F67;     /* texto secundario */
+    --line: #D3DFDA;      /* bordes */
+    --pine: #1F6F5C;      /* acción principal */
+    --pine-dark: #155445;
+    --brass: #E3B23C;     /* acento del código */
+    --brass-soft: #FBF1D8;
+    --error: #B4372F;
+    --error-soft: #FBE9E7;
+    --ok-soft: #E2F1EC;
+    --font: "Schibsted Grotesk", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: var(--sage); color: var(--ink);
+    font: 400 16px/1.55 var(--font);
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+
+  .page {
+    max-width: 1080px; margin: 0 auto; padding: 40px 16px 56px;
+    display: grid; gap: 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+    align-items: start;
+  }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; padding-top: 24px; } }
+
+  header.brand { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+  .brand p { margin: 0; color: var(--muted); }
+
+  /* ---------- Panel principal ---------- */
+  .card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
+    padding: clamp(20px, 4vw, 36px);
+  }
+  .steps { display: flex; gap: 8px; margin: 0 0 28px; padding: 0; list-style: none; }
+  .steps li {
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    font-size: 14px; color: var(--muted); font-weight: 500;
+  }
+  .steps li::before {
+    content: attr(data-n); flex: none;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    border: 1.5px solid var(--line); font-size: 13px; font-weight: 700;
+  }
+  .steps li[aria-current="step"] { color: var(--ink); }
+  .steps li[aria-current="step"]::before { border-color: var(--pine); background: var(--pine); color: #fff; }
+  .steps li.done::before { content: "✓"; border-color: var(--pine); color: var(--pine); }
+  @media (max-width: 480px) { .steps li span { display: none; } .steps li { flex: none; } }
+
+  h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+  .lead { margin: 0 0 24px; color: var(--muted); max-width: 52ch; }
+
+  .tabs { display: inline-flex; background: var(--sage); border-radius: 12px; padding: 4px; margin-bottom: 24px; }
+  .tabs button {
+    border: 0; background: transparent; padding: 8px 16px; border-radius: 9px;
+    cursor: pointer; font-weight: 600; color: var(--muted);
+  }
+  .tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+
+  form { display: grid; gap: 16px; max-width: 420px; }
+  label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+  .hint { font-weight: 400; font-size: 13px; color: var(--muted); }
+  input[type="text"], input[type="email"], input[type="password"] {
+    width: 100%; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 10px;
+    background: var(--paper);
+  }
+  input:focus { border-color: var(--pine); outline: none; }
+  input:focus-visible { outline: 3px solid var(--brass); outline-offset: 1px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 20px; border-radius: 10px; border: 1.5px solid var(--pine);
+    background: var(--pine); color: #fff; font-weight: 700; cursor: pointer;
+  }
+  .btn:hover { background: var(--pine-dark); border-color: var(--pine-dark); }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--pine); }
+  .btn.ghost:hover { background: var(--ok-soft); }
+  .btn.danger { background: transparent; color: var(--error); border-color: var(--error); }
+  .btn.danger:hover { background: var(--error-soft); }
+  .linkbtn { border: 0; background: none; padding: 0; color: var(--pine); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .linkbtn[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+
+  .notice { border-radius: 10px; padding: 12px 14px; margin-bottom: 20px; font-size: 15px; max-width: 520px; }
+  .notice.error { background: var(--error-soft); color: var(--error); }
+  .notice.ok { background: var(--ok-soft); color: var(--pine-dark); }
+  .notice:empty { display: none; }
+
+  /* ---------- Código OTP: el elemento protagonista ---------- */
+  .otp { display: flex; gap: clamp(6px, 1.6vw, 12px); margin: 8px 0 4px; }
+  .otp input {
+    width: clamp(44px, 11vw, 64px); height: clamp(58px, 14vw, 80px);
+    padding: 0; min-width: 0;
+    text-align: center; font: 700 clamp(26px, 6vw, 38px)/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    border: 2px solid var(--line); border-radius: 12px; background: var(--brass-soft);
+    caret-color: var(--pine);
+  }
+  .otp input:focus { border-color: var(--brass); background: #fff; outline: none; }
+  .otp input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brass); }
+  .otp.invalid input { border-color: var(--error); background: var(--error-soft); }
+  .otp.unlocked input {
+    animation: unlock .4s ease forwards;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+  @keyframes unlock { to { background: var(--pine); border-color: var(--pine); color: #fff; } }
+  .otp-meta { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 12px 0 22px; }
+  .otp-meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Sesión ---------- */
+  .profile { display: grid; gap: 4px; margin-bottom: 24px; }
+  .profile .name { font-size: 24px; font-weight: 700; }
+  .profile .email { color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 28px; }
+  .facts div { background: var(--sage); border-radius: 12px; padding: 12px 14px; }
+  .facts dt { font-size: 13px; color: var(--muted); }
+  .facts dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  details { border-top: 1px solid var(--line); padding: 16px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  summary { cursor: pointer; font-weight: 700; }
+  details form { margin-top: 16px; }
+  pre.token {
+    margin: 14px 0 0; padding: 14px; border-radius: 10px; background: var(--ink); color: #DCEBE5;
+    font: 13px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all;
+  }
+
+  /* ---------- Registro de peticiones ---------- */
+  aside.log { position: sticky; top: 16px; background: var(--ink); color: #DCEBE5; border-radius: 18px; padding: 20px; }
+  @media (max-width: 860px) { aside.log { position: static; } }
+  .log-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .log h3 { margin: 0; font-size: 17px; color: #fff; }
+  .log p { margin: 0 0 14px; font-size: 13px; color: #9DB5AC; }
+  .log .linkbtn { color: var(--brass); font-size: 13px; }
+  .log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+  .log li { border-left: 3px solid #3B5A4F; padding: 6px 0 6px 10px; font: 12.5px/1.45 var(--mono); }
+  .log li.s2 { border-color: #5FBF9F; }
+  .log li.s4 { border-color: var(--brass); }
+  .log li.s5 { border-color: #E2675C; }
+  .log .req { color: #fff; word-break: break-all; }
+  .log .code { font-weight: 600; }
+  .log li.s2 .code { color: #5FBF9F; }
+  .log li.s4 .code { color: var(--brass); }
+  .log li.s5 .code { color: #E2675C; }
+  .log .msg { color: #9DB5AC; font-family: var(--font); font-size: 13px; }
+  .log .empty { color: #9DB5AC; font-size: 14px; }
+
+  footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+  footer a { color: var(--pine); }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .otp.unlocked input { animation-duration: 1ms; animation-delay: 0ms; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="brand">
+    <h1>Acceso con código</h1>
+    <p>Contraseña y un código de 6 dígitos que llega a tu correo.</p>
+  </header>
+
+  <main class="card">
+    <ol class="steps" aria-label="Progreso">
+      <li data-n="1" id="step-1" aria-current="step"><span>Tus datos</span></li>
+      <li data-n="2" id="step-2"><span>Código</span></li>
+      <li data-n="3" id="step-3"><span>Sesión</span></li>
+    </ol>
+
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+    <!-- Paso 1: crear cuenta / iniciar sesión -->
+    <section id="view-auth">
+      <div class="tabs" role="tablist" aria-label="Elige una opción">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form-login">Iniciar sesión</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register">Crear cuenta</button>
+      </div>
+
+      <form id="form-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+        <label>Correo
+          <input type="email" name="email" autocomplete="email" required>
+        </label>
+        <label>Contraseña
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <div class="row"><button class="btn" type="submit">Enviarme el código</button></div>
+      </form>
+
+      <form id="form-register" role="tabpanel" aria-labelledby="tab-register" novalidate hidden>
+        <label>Nombre completo
+          <input type="text" name="full_name" autocomplete="name" required minlength="2">
+        </label>
+        <label>Correo
+          <input type="email" name="email" autocomplete="email" required>
+        </label>
+        <label>Contraseña
+          <span class="hint">Mínimo 8 caracteres, con letras y números.</span>
+          <input type="password" name="password" autocomplete="new-password" required minlength="8">
+        </label>
+        <div class="row"><button class="btn" type="submit">Crear cuenta</button></div>
+      </form>
+    </section>
+
+    <!-- Paso 2: código -->
+    <section id="view-code" hidden>
+      <h2>Escribe el código</h2>
+      <p class="lead">Lo enviamos a <strong id="code-email"></strong>. Si no aparece en la bandeja de entrada, revisa spam o promociones.</p>
+      <form id="form-code" novalidate>
+        <div class="otp" id="otp" role="group" aria-label="Código de 6 dígitos"></div>
+        <div class="otp-meta">
+          <span>Vence en <strong id="otp-expiry">15:00</strong></span>
+          <span><button type="button" class="linkbtn" id="btn-resend" disabled>Reenviar código</button> <span id="resend-wait"></span></span>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" id="btn-verify">Verificar código</button>
+          <button class="btn ghost" type="button" id="btn-back">Usar otro correo</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Paso 3: sesión -->
+    <section id="view-session" hidden>
+      <div class="profile">
+        <span class="name" id="p-name"></span>
+        <span class="email" id="p-email"></span>
+      </div>
+      <dl class="facts">
+        <div><dt>Token vence en</dt><dd id="token-left">--:--</dd></div>
+        <div><dt>Cuenta creada</dt><dd id="p-created"></dd></div>
+        <div><dt>Usuario n.º</dt><dd id="p-id"></dd></div>
+      </dl>
+
+      <details>
+        <summary>Cambiar nombre</summary>
+        <form id="form-name" novalidate>
+          <label>Nombre completo
+            <input type="text" name="full_name" autocomplete="name" required minlength="2">
+          </label>
+          <div class="row"><button class="btn" type="submit">Guardar nombre</button></div>
+        </form>
+      </details>
+      <details>
+        <summary>Cambiar contraseña</summary>
+        <form id="form-password" novalidate>
+          <label>Contraseña actual
+            <input type="password" name="current_password" autocomplete="current-password" required>
+          </label>
+          <label>Contraseña nueva
+            <span class="hint">Mínimo 8 caracteres, con letras y números. Se cerrarán tus otras sesiones.</span>
+            <input type="password" name="new_password" autocomplete="new-password" required minlength="8">
+          </label>
+          <div class="row"><button class="btn" type="submit">Guardar contraseña</button></div>
+        </form>
+      </details>
+      <details>
+        <summary>Ver contenido del token</summary>
+        <p class="hint" style="margin:12px 0 0">Datos que viajan dentro del JWT. Están firmados con la clave del servidor, así que no se pueden alterar.</p>
+        <pre class="token" id="token-payload"></pre>
+      </details>
+
+      <div class="row">
+        <button class="btn ghost" type="button" id="btn-refresh">Renovar token</button>
+        <button class="btn danger" type="button" id="btn-logout">Cerrar sesión</button>
+      </div>
+    </section>
+  </main>
+
+  <aside class="log" aria-labelledby="log-title">
+    <div class="log-head">
+      <h3 id="log-title">Peticiones a la API</h3>
+      <button type="button" class="linkbtn" id="btn-clear-log">Limpiar</button>
+    </div>
+    <p>Cada acción de la página y la respuesta del servidor.</p>
+    <ol id="log"><li class="empty">Todavía no hay peticiones.</li></ol>
+  </aside>
+
+  <footer>¿Prefieres probar los endpoints a mano? <a href="/docs">Abre la documentación interactiva</a>.</footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Estado ----------
+  const TOKEN_KEY = "otp_auth_token";
+  const state = { email: "", token: null, otpExpiresAt: 0, resendAt: 0, tokenExp: 0, timer: null };
+
+  const $ = (sel) => document.querySelector(sel);
+  const store = {
+    get() { try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; } },
+    set(v) { try { sessionStorage.setItem(TOKEN_KEY, v); } catch {} },
+    clear() { try { sessionStorage.removeItem(TOKEN_KEY); } catch {} },
+  };
+
+  // ---------- Mensajes ----------
+  function notify(text, kind = "ok") {
+    const el = $("#notice");
+    el.className = "notice " + kind;
+    el.textContent = text || "";
+  }
+
+  const FIELD_NAMES = {
+    email: "Correo", password: "Contraseña", full_name: "Nombre",
+    code: "Código", current_password: "Contraseña actual", new_password: "Contraseña nueva",
+  };
+
+  function errorText(data, status) {
+    if (data && Array.isArray(data.detail)) {
+      return data.detail.map((e) => {
+        const msg = String(e.message || "").replace(/^Value error, /, "");
+        const field = FIELD_NAMES[e.field] || e.field;
+        return field ? `${field}: ${msg}` : msg;
+      }).join(". ");
+    }
+    if (data && typeof data.detail === "string") return data.detail;
+    if (status === 0) return "No hay conexión con el servidor.";
+    return `El servidor respondió ${status}.`;
+  }
+
+  // ---------- Registro de peticiones ----------
+  function logRequest(method, path, status, message) {
+    const list = $("#log");
+    list.querySelector(".empty")?.remove();
+    const li = document.createElement("li");
+    li.className = status >= 500 || status === 0 ? "s5" : status >= 400 ? "s4" : "s2";
+    const time = new Date().toLocaleTimeString("es-CO", { hour12: false });
+    li.innerHTML = `<div class="req"></div><div><span class="code"></span> <span class="msg"></span></div>`;
+    li.querySelector(".req").textContent = `${time}  ${method} ${path}`;
+    li.querySelector(".code").textContent = status === 0 ? "sin respuesta" : status;
+    li.querySelector(".msg").textContent = message || "";
+    list.prepend(li);
+  }
+
+  // ---------- Cliente de la API ----------
+  async function api(method, path, body, withAuth = false) {
+    const headers = { Accept: "application/json" };
+    if (body) headers["Content-Type"] = "application/json";
+    if (withAuth && state.token) headers.Authorization = `Bearer ${state.token}`;
+    let res, data = null;
+    try {
+      res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      logRequest(method, path, 0, "No se pudo conectar");
+      return { ok: false, status: 0, data: null, headers: new Headers() };
+    }
+    try { data = await res.json(); } catch {}
+    const summary = res.ok ? (data?.message || "") : errorText(data, res.status);
+    logRequest(method, path, res.status, summary);
+    return { ok: res.ok, status: res.status, data, headers: res.headers };
+  }
+
+  function busy(button, on) {
+    if (!button) return;
+    if (on) { button.dataset.label = button.textContent; button.textContent = "Un momento…"; button.disabled = true; }
+    else { button.textContent = button.dataset.label || button.textContent; button.disabled = false; }
+  }
+
+  const formData = (form) => Object.fromEntries(new FormData(form).entries());
+
+  // ---------- Navegación entre pasos ----------
+  function showStep(n) {
+    $("#view-auth").hidden = n !== 1;
+    $("#view-code").hidden = n !== 2;
+    $("#view-session").hidden = n !== 3;
+    [1, 2, 3].forEach((i) => {
+      const li = $("#step-" + i);
+      li.classList.toggle("done", i < n);
+      if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+  }
+
+  function selectTab(name) {
+    const isLogin = name === "login";
+    $("#tab-login").setAttribute("aria-selected", String(isLogin));
+    $("#tab-register").setAttribute("aria-selected", String(!isLogin));
+    $("#form-login").hidden = !isLogin;
+    $("#form-register").hidden = isLogin;
+  }
+  $("#tab-login").addEventListener("click", () => { selectTab("login"); notify(""); });
+  $("#tab-register").addEventListener("click", () => { selectTab("register"); notify(""); });
+
+  // ---------- Paso 1: registro ----------
+  $("#form-register").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = ev.submitter;
+    const data = formData(ev.target);
+    busy(btn, true);
+    const r = await api("POST", "/auth/register", data);
+    busy(btn, false);
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    ev.target.reset();
+    selectTab("login");
+    $("#form-login").email.value = data.email;
+    $("#form-login").password.focus();
+    notify("Cuenta creada. Ahora inicia sesión con tu contraseña.");
+  });
+
+  // ---------- Paso 1: login ----------
+  $("#form-login").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = ev.submitter;
+    const data = formData(ev.target);
+    busy(btn, true);
+    const r = await api("POST", "/auth/login", data);
+    busy(btn, false);
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    ev.target.password.value = "";
+    state.email = data.email.trim().toLowerCase();
+    startCodeStep();
+    notify(r.data?.message || "Código enviado.");
+  });
+
+  // ---------- Paso 2: código ----------
+  const otpBox = $("#otp");
+  for (let i = 0; i < 6; i++) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.maxLength = 1;
+    input.autocomplete = i === 0 ? "one-time-code" : "off";
+    input.setAttribute("aria-label", `Dígito ${i + 1}`);
+    input.style.setProperty("--i", i);
+    otpBox.append(input);
+  }
+  const cells = [...otpBox.querySelectorAll("input")];
+  const codeValue = () => cells.map((c) => c.value).join("");
+
+  function fillFrom(index, digits) {
+    digits.split("").forEach((d, k) => { if (cells[index + k]) cells[index + k].value = d; });
+    const next = Math.min(index + digits.length, 5);
+    cells[next].focus();
+    if (codeValue().length === 6) $("#form-code").requestSubmit();
+  }
+
+  cells.forEach((cell, i) => {
+    cell.addEventListener("focus", () => cell.select());
+    cell.addEventListener("input", () => {
+      otpBox.classList.remove("invalid");
+      const digits = cell.value.replace(/\D/g, "");
+      cell.value = "";
+      if (digits) fillFrom(i, digits.slice(0, 6 - i));
+    });
+    cell.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && !cell.value && i > 0) { cells[i - 1].value = ""; cells[i - 1].focus(); e.preventDefault(); }
+      if (e.key === "ArrowLeft" && i > 0) cells[i - 1].focus();
+      if (e.key === "ArrowRight" && i < 5) cells[i + 1].focus();
+    });
+    cell.addEventListener("paste", (e) => {
+      const digits = (e.clipboardData?.getData("text") || "").replace(/\D/g, "").slice(0, 6 - i);
+      if (digits) { e.preventDefault(); fillFrom(i, digits); }
+    });
+  });
+
+  function resetCells() { cells.forEach((c) => (c.value = "")); otpBox.classList.remove("invalid", "unlocked"); }
+
+  function startCodeStep() {
+    state.otpExpiresAt = Date.now() + 15 * 60 * 1000;
+    state.resendAt = Date.now() + 60 * 1000;
+    $("#code-email").textContent = state.email;
+    resetCells();
+    showStep(2);
+    cells[0].focus();
+    tick();
+  }
+
+  $("#form-code").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const code = codeValue();
+    if (!/^\d{6}$/.test(code)) { otpBox.classList.add("invalid"); return notify("Escribe los 6 dígitos del código.", "error"); }
+    const btn = $("#btn-verify");
+    busy(btn, true);
+    const r = await api("POST", "/auth/verify-otp", { email: state.email, code });
+    busy(btn, false);
+    if (!r.ok) {
+      otpBox.classList.add("invalid");
+      cells.forEach((c) => (c.value = ""));
+      cells[0].focus();
+      return notify(errorText(r.data, r.status) + ". Tras 5 intentos fallidos el código se anula.", "error");
+    }
+    otpBox.classList.add("unlocked");
+    setToken(r.data.access_token);
+    const wait = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
+    setTimeout(() => loadProfile("Código correcto. Sesión iniciada."), wait);
+  });
+
+  $("#btn-resend").addEventListener("click", async () => {
+    const btn = $("#btn-resend");
+    btn.disabled = true;
+    const r = await api("POST", "/auth/resend-otp", { email: state.email });
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    state.otpExpiresAt = Date.now() + 15 * 60 * 1000;
+    state.resendAt = Date.now() + 60 * 1000;
+    resetCells();
+    cells[0].focus();
+    notify("Si tu inicio de sesión sigue pendiente, te enviamos un código nuevo. El anterior ya no sirve.");
+  });
+
+  $("#btn-back").addEventListener("click", () => { notify(""); showStep(1); selectTab("login"); });
+
+  // ---------- Paso 3: sesión ----------
+  function decodeJwt(token) {
+    try {
+      const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const json = decodeURIComponent(atob(part).split("").map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
+      return JSON.parse(json);
+    } catch { return null; }
+  }
+
+  function setToken(token) {
+    state.token = token;
+    store.set(token);
+    const payload = decodeJwt(token) || {};
+    state.tokenExp = (payload.exp || 0) * 1000;
+    const pretty = { ...payload };
+    if (payload.iat) pretty.iat = `${payload.iat}  (${new Date(payload.iat * 1000).toLocaleString("es-CO")})`;
+    if (payload.exp) pretty.exp = `${payload.exp}  (${new Date(payload.exp * 1000).toLocaleString("es-CO")})`;
+    $("#token-payload").textContent = JSON.stringify(pretty, null, 2);
+  }
+
+  function clearSession(message, kind = "ok") {
+    state.token = null;
+    state.tokenExp = 0;
+    store.clear();
+    showStep(1);
+    selectTab("login");
+    notify(message, kind);
+  }
+
+  async function loadProfile(message) {
+    const r = await api("GET", "/users/profile", null, true);
+    if (r.status === 401) return clearSession("Tu sesión ya no es válida. Inicia sesión de nuevo.", "error");
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    const u = r.data;
+    $("#p-name").textContent = u.full_name;
+    $("#p-email").textContent = u.email;
+    $("#p-id").textContent = u.id;
+    $("#p-created").textContent = new Date(u.created_at + "Z").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+    $("#form-name").full_name.value = u.full_name;
+    showStep(3);
+    if (message) notify(message);
+    tick();
+  }
+
+  async function protectedCall(method, path, body) {
+    const r = await api(method, path, body, true);
+    if (r.status === 401) { clearSession("Tu sesión ya no es válida. Inicia sesión de nuevo.", "error"); return null; }
+    return r;
+  }
+
+  $("#form-name").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = ev.submitter;
+    busy(btn, true);
+    const r = await protectedCall("PUT", "/users/profile", { full_name: ev.target.full_name.value });
+    busy(btn, false);
+    if (!r) return;
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    $("#p-name").textContent = r.data.full_name;
+    ev.target.closest("details").open = false;
+    notify("Nombre guardado.");
+  });
+
+  $("#form-password").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = ev.submitter;
+    busy(btn, true);
+    const r = await protectedCall("PUT", "/users/profile", formData(ev.target));
+    busy(btn, false);
+    if (!r) return;
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    ev.target.reset();
+    ev.target.closest("details").open = false;
+    notify("Contraseña guardada. Tus otras sesiones se cerraron.");
+  });
+
+  $("#btn-refresh").addEventListener("click", async (ev) => {
+    busy(ev.currentTarget, true);
+    const r = await protectedCall("POST", "/auth/refresh");
+    busy($("#btn-refresh"), false);
+    if (!r) return;
+    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    setToken(r.data.access_token);
+    tick();
+    notify("Token renovado. El anterior quedó revocado.");
+  });
+
+  $("#btn-logout").addEventListener("click", async (ev) => {
+    busy(ev.currentTarget, true);
+    const r = await protectedCall("POST", "/auth/logout");
+    busy($("#btn-logout"), false);
+    if (!r) return;
+    clearSession(r.ok ? "Sesión cerrada. Ese token ya no sirve." : errorText(r.data, r.status), r.ok ? "ok" : "error");
+  });
+
+  $("#btn-clear-log").addEventListener("click", () => {
+    $("#log").innerHTML = '<li class="empty">Todavía no hay peticiones.</li>';
+  });
+
+  // ---------- Relojes ----------
+  const mmss = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+
+  function tick() {
+    clearTimeout(state.timer);
+    const now = Date.now();
+    if (!$("#view-code").hidden) {
+      const left = state.otpExpiresAt - now;
+      $("#otp-expiry").textContent = left > 0 ? mmss(left) : "vencido";
+      const wait = state.resendAt - now;
+      $("#btn-resend").disabled = wait > 0;
+      $("#resend-wait").textContent = wait > 0 ? `en ${Math.ceil(wait / 1000)} s` : "";
+    }
+    if (!$("#view-session").hidden && state.tokenExp) {
+      const left = state.tokenExp - now;
+      $("#token-left").textContent = left > 0 ? mmss(left) : "vencido";
+    }
+    state.timer = setTimeout(tick, 1000);
+  }
+
+  // ---------- Inicio: recupera la sesión si la pestaña se recargó ----------
+  const saved = store.get();
+  if (saved && decodeJwt(saved)?.exp * 1000 > Date.now()) {
+    setToken(saved);
+    loadProfile();
+  } else {
+    store.clear();
+  }
+})();
+</script>
+</body>
+</html>

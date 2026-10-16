@@ -158,6 +158,17 @@ def test_update_profile_name_and_password(client, outbox, token):
     assert login_and_get_token(client, outbox, password="NuevaClave456")
 
 
+# ---------- Página web ----------
+
+def test_home_page_is_served(client):
+    """La raíz entrega la página HTML y /info los datos de la API."""
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "Acceso con código" in r.text
+    assert client.get("/info").json()["docs"] == "/docs"
+
+
 # ---------- Rate limiting ----------
 
 def test_login_rate_limit_returns_429(client):

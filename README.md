@@ -33,6 +33,8 @@ otp-auth-fastapi/
 │   ├── security.py          # bcrypt y JWT
 │   ├── middleware.py        # Middleware JWT + dependencias de usuario actual
 │   ├── rate_limit.py        # Rate limiting por IP (ventana deslizante)
+│   ├── static/
+│   │   └── index.html       # Página web (HTML + JS, sin dependencias)
 │   ├── routes/
 │   │   ├── auth.py          # /auth/*
 │   │   └── users.py         # /users/profile
@@ -42,7 +44,7 @@ otp-auth-fastapi/
 ├── tests/
 │   ├── conftest.py          # Fixtures (BD en memoria, correo simulado)
 │   ├── test_unit.py         # 14 tests unitarios
-│   └── test_integration.py  # 14 tests de integración
+│   └── test_integration.py  # 15 tests de integración
 ├── .env.example
 ├── requirements.txt
 ├── railway.json             # Configuración de despliegue en Railway
@@ -84,7 +86,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 uvicorn app.main:app --reload
 ```
 
-Abre **http://127.0.0.1:8000/docs** para la documentación interactiva (Swagger).
+- **http://127.0.0.1:8000/** — página web para usar el sistema: crear cuenta, iniciar sesión, escribir el código, ver el perfil, renovar el token y cerrar sesión. Muestra en un panel cada petición a la API con su código HTTP y el contenido decodificado del JWT.
+- **http://127.0.0.1:8000/docs** — documentación interactiva (Swagger).
 
 Con `EMAIL_BACKEND=console` (valor por defecto del `.env.example`) el código OTP aparece en la terminal donde corre Uvicorn, así puedes probar sin configurar correo.
 
@@ -216,7 +219,7 @@ pytest
 ```
 
 - `tests/test_unit.py` — **14 unitarios**: hashing, sal aleatoria, validación de contraseña, claims del JWT, JWT expirado, JWT con firma falsa, formato del OTP, OTP guardado como HMAC con 15 min, uso único, OTP expirado, límite de intentos, invalidación del anterior, rate limiter, rutas protegidas.
-- `tests/test_integration.py` — **14 de integración**: flujo completo, correo duplicado, 422 sin eco de contraseña, login sin revelar usuarios, OTP incorrecto, reenvío, reenvío sin login previo, espera entre códigos, fallo de correo (503), rutas protegidas sin token, logout, refresh, actualización de perfil y rate limiting.
+- `tests/test_integration.py` — **15 de integración**: flujo completo, correo duplicado, 422 sin eco de contraseña, login sin revelar usuarios, OTP incorrecto, reenvío, reenvío sin login previo, espera entre códigos, fallo de correo (503), rutas protegidas sin token, logout, refresh, actualización de perfil, página web y rate limiting.
 
 Los tests usan una base SQLite **en memoria** y reemplazan el envío de correos por una lista (`outbox`), así no se necesita internet ni credenciales.
 
