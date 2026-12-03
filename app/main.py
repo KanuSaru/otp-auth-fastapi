@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
@@ -44,7 +45,14 @@ app = FastAPI(
     description=(
         "Two-step authentication (an OTP sent by email) with JWTs.\n\n"
         "**Flow:** `/auth/register` → `/auth/login` (a code arrives by email) → "
-        "`/auth/verify-otp` (returns the JWT) → use the **Authorize** button with the token."
+        "`/auth/verify-otp` (returns the JWT) → use the **Authorize** button with the token.\n\n"
+        "**Try it here:**\n"
+        "1. Open `POST /auth/register`, click **Try it out** and send the example body.\n"
+        "2. Send the same email and password to `POST /auth/login`. Locally the code is printed "
+        "in the server's terminal (`EMAIL_BACKEND=console`).\n"
+        "3. Send the email and code to `POST /auth/verify-otp` and copy `access_token`.\n"
+        "4. Click **Authorize**, paste the token, and call `GET /users/profile`.\n\n"
+        "Prefer a guided version? The [web page](/) runs the same flow and shows every request."
     ),
     lifespan=lifespan,
 )
@@ -87,6 +95,9 @@ async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResp
 # ---------- Basic routes ----------
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# Fonts and any other files the web page needs, served by the app itself.
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/", include_in_schema=False)

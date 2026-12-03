@@ -8,6 +8,8 @@ Un backend en FastAPI para iniciar sesión con dos factores. El usuario escribe 
 
 Incluye una página web que recorre todo el flujo y muestra cada petición a la API y su respuesta en el momento, así se ve lo que hace el backend sin abrir Swagger.
 
+![Crear una cuenta, escribir el código recibido por correo y entrar a la sesión, mientras el registro de peticiones a la API se llena a la derecha](docs/demo.gif)
+
 **Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Docker
 
 ## Pruébalo con un solo comando
@@ -88,7 +90,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-31 pruebas: 15 unitarias y 16 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13, y además construye la imagen de Docker y comprueba que la app arranca.
+32 pruebas: 15 unitarias y 17 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13, y además construye la imagen de Docker y comprueba que la app arranca.
 
 ## Endpoints
 
@@ -109,7 +111,13 @@ pytest
 
 ## Despliegue
 
-Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo. Para volver a desplegarlo sirve cualquier servicio que corra una imagen de Docker (Railway, Render, Fly.io…). Monta un volumen en `/data` para la base SQLite y define estas variables:
+Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo. Para volver a desplegarlo sirve cualquier servicio que corra una imagen de Docker.
+
+**Render, con un clic:** el botón de abajo lee [`render.yaml`](render.yaml), crea un servicio web gratuito a partir del Dockerfile y genera el `SECRET_KEY`. Pide `EMAIL_FROM` y `BREVO_API_KEY` (sirve una cuenta gratuita de [Brevo](https://www.brevo.com/)). El plan gratuito no tiene disco persistente, así que la base de datos empieza vacía tras cada reinicio o despliegue: suficiente para una demo.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/KanuSaru/otp-auth-fastapi)
+
+**Cualquier otro servicio:** monta un volumen en `/data` para la base SQLite y define estas variables:
 
 | Variable | Valor en producción |
 |---|---|

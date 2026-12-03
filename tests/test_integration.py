@@ -186,6 +186,14 @@ def test_home_page_is_served(client):
     assert info["otp_in_console"] is True  # the tests use the console backend
 
 
+def test_fonts_are_served_by_the_app(client):
+    """The page's fonts come from /static, not from an outside service."""
+    page = client.get("/").text
+    assert "fonts.googleapis.com" not in page
+    r = client.get("/static/fonts/schibsted-grotesk-latin.woff2")
+    assert r.status_code == 200 and r.content[:4] == b"wOF2"
+
+
 # ---------- Rate limiting ----------
 
 def test_login_rate_limit_returns_429(client):

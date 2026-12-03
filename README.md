@@ -8,6 +8,8 @@ A FastAPI backend for sign-in with two factors. The user enters an email and pas
 
 It comes with a web page that walks through the whole flow and shows every API request and response as it happens, so you can see what the backend does without opening Swagger.
 
+![Creating an account, entering the emailed code and landing in the session, with the API request log filling in on the right](docs/demo.gif)
+
 **Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Docker
 
 ## Try it in one command
@@ -88,7 +90,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-31 tests: 15 unit and 16 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
+32 tests: 15 unit and 17 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
 
 ## Endpoints
 
@@ -109,7 +111,13 @@ pytest
 
 ## Deployment
 
-It was deployed on Railway during the course; that deployment is no longer running. To deploy it again, any host that runs a Docker image works (Railway, Render, Fly.io…). Mount a volume at `/data` for the SQLite database, and set these variables:
+It was deployed on Railway during the course; that deployment is no longer running. To deploy it again, any host that runs a Docker image works.
+
+**Render, in one click:** the button below reads [`render.yaml`](render.yaml), creates a free web service from the Dockerfile and generates `SECRET_KEY`. It asks for `EMAIL_FROM` and `BREVO_API_KEY` (a free [Brevo](https://www.brevo.com/) account works). The free plan has no persistent disk, so the database starts empty after each restart or deploy: fine for a demo.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/KanuSaru/otp-auth-fastapi)
+
+**Any other host:** mount a volume at `/data` for the SQLite database, and set these variables:
 
 | Variable | Production value |
 |---|---|
