@@ -4,8 +4,6 @@
 
 Autenticación en dos pasos: el usuario inicia sesión con correo y contraseña, recibe un **código OTP de 6 dígitos** por correo (válido 15 minutos) y, al verificarlo, obtiene un **token JWT** para las rutas protegidas.
 
-**Demo en vivo:** https://otp-auth-fastapi-production.up.railway.app
-**Documentación de la API:** https://otp-auth-fastapi-production.up.railway.app/docs
 **Informe técnico completo:** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf)
 
 | | |
@@ -76,7 +74,7 @@ pytest
 
 ## Despliegue
 
-Desplegado en Railway desde este repositorio; cada push a `main` despliega de nuevo. `railway.json` define el arranque con Uvicorn y el chequeo de salud en `/health`. La base SQLite vive en un volumen montado en `/data`.
+Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo, así que para probarlo córrelo en local como se explica arriba. Para volver a desplegarlo en Railway, cada push a `main` despliega de nuevo. `railway.json` define el arranque con Uvicorn y el chequeo de salud en `/health`. La base SQLite vive en un volumen montado en `/data`.
 
 | Variable | Valor en producción |
 |---|---|
