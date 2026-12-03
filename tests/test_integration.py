@@ -22,6 +22,8 @@ def test_full_flow_register_login_otp_profile(client, outbox):
 
     r = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 200
+    assert r.json()["expires_in"] == settings.otp_expire_minutes * 60
+    assert r.json()["resend_after"] == settings.otp_resend_cooldown_seconds
     assert len(outbox) == 1 and outbox[0]["to"] == EMAIL
 
     r = client.post("/auth/verify-otp", json={"email": EMAIL, "code": outbox[0]["code"]})
@@ -102,6 +104,17 @@ def test_login_cooldown_between_codes(client, outbox, monkeypatch):
     r = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 429
     assert "Retry-After" in r.headers
+    # The page uses this header to go to the code step: the first code still works.
+    assert r.headers["X-OTP-Pending"] == "true"
+
+
+def test_ip_rate_limit_does_not_claim_a_pending_code(client):
+    """The per-IP limit's 429 has no X-OTP-Pending header (no password was checked)."""
+    for _ in range(5):
+        client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"})
+    r = client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"})
+    assert r.status_code == 429
+    assert "X-OTP-Pending" not in r.headers
 
 
 def test_email_failure_returns_503(client, monkeypatch):
@@ -167,7 +180,10 @@ def test_home_page_is_served(client):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     assert "Sign in with a code" in r.text
-    assert client.get("/info").json()["docs"] == "/docs"
+    info = client.get("/info").json()
+    assert info["docs"] == "/docs"
+    assert info["otp"]["expires_in"] == settings.otp_expire_minutes * 60
+    assert info["otp_in_console"] is True  # the tests use the console backend
 
 
 # ---------- Rate limiting ----------

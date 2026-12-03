@@ -18,3 +18,19 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and start with docker compose
+        run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: Check the health route and the web page
+        run: |
+          curl --fail --silent http://localhost:8000/health
+          curl --fail --silent http://localhost:8000/ | grep -q "Sign in with a code"
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down --volumes
+        if: always()

@@ -10,6 +10,9 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Start of the placeholder SECRET_KEY in docker-compose.yml; refused in production.
+INSECURE_KEY_PREFIX = "insecure-docker-compose-key"
+
 
 class Settings(BaseSettings):
     """The application's environment variables.

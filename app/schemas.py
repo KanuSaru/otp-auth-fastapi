@@ -169,3 +169,16 @@ class MessageOut(BaseModel):
     message: str
 
     model_config = ConfigDict(json_schema_extra={"example": {"message": "Done"}})
+
+
+class OTPSentOut(MessageOut):
+    """Answer to a sign-in or resend: the message plus the code's timings."""
+
+    expires_in: int = Field(..., description="Seconds until the code expires")
+    resend_after: int = Field(..., description="Seconds before another code can be requested")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"message": "Code sent by email. It's valid for 15 minutes.", "expires_in": 900, "resend_after": 60}
+        }
+    )

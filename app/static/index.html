@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Sign in with a code</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,13 +17,34 @@
     --line: #D3DFDA;      /* borders */
     --pine: #1F6F5C;      /* main action */
     --pine-dark: #155445;
+    --accent-text: #1F6F5C; /* links and ghost buttons */
     --brass: #E3B23C;     /* code accent */
     --brass-soft: #FBF1D8;
     --error: #B4372F;
     --error-soft: #FBE9E7;
     --ok-soft: #E2F1EC;
+    --ok-text: #155445;
+    --console: #13261F;   /* request log and token panels */
     --font: "Schibsted Grotesk", system-ui, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --sage: #0E1915;
+      --paper: #15231E;
+      --ink: #E4EEEA;
+      --muted: #9DB5AC;
+      --line: #2C4139;
+      --pine: #237A65;
+      --pine-dark: #1B6150;
+      --accent-text: #6FD0B0;
+      --brass-soft: #2A2617;
+      --error: #F08A80;
+      --error-soft: #3A1E1B;
+      --ok-soft: #173A30;
+      --ok-text: #A6E3CD;
+      --console: #08110E;
+    }
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -64,11 +86,12 @@
   }
   .steps li[aria-current="step"] { color: var(--ink); }
   .steps li[aria-current="step"]::before { border-color: var(--pine); background: var(--pine); color: #fff; }
-  .steps li.done::before { content: "✓"; border-color: var(--pine); color: var(--pine); }
+  .steps li.done::before { content: "✓"; border-color: var(--pine); color: var(--accent-text); }
   @media (max-width: 480px) { .steps li span { display: none; } .steps li { flex: none; } }
 
   h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
   .lead { margin: 0 0 24px; color: var(--muted); max-width: 52ch; }
+  .lead strong { color: var(--ink); }
 
   .tabs { display: inline-flex; background: var(--sage); border-radius: 12px; padding: 4px; margin-bottom: 24px; }
   .tabs button {
@@ -86,6 +109,19 @@
   }
   input:focus { border-color: var(--pine); outline: none; }
   input:focus-visible { outline: 3px solid var(--brass); outline-offset: 1px; }
+  input[aria-invalid="true"] { border-color: var(--error); }
+  .field-error { font-weight: 500; font-size: 13.5px; color: var(--error); }
+  .field-error:empty { display: none; }
+
+  /* Password with a show/hide button */
+  .pw { position: relative; }
+  .pw input { padding-right: 72px; }
+  .pw button {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    border: 0; background: none; padding: 6px 8px; border-radius: 6px;
+    color: var(--accent-text); font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .pw button:hover { background: var(--ok-soft); }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -94,18 +130,27 @@
   }
   .btn:hover { background: var(--pine-dark); border-color: var(--pine-dark); }
   .btn[disabled] { opacity: .55; cursor: not-allowed; }
-  .btn.ghost { background: transparent; color: var(--pine); }
+  .btn.ghost { background: transparent; color: var(--accent-text); }
   .btn.ghost:hover { background: var(--ok-soft); }
   .btn.danger { background: transparent; color: var(--error); border-color: var(--error); }
   .btn.danger:hover { background: var(--error-soft); }
-  .linkbtn { border: 0; background: none; padding: 0; color: var(--pine); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .btn.small { padding: 7px 14px; font-size: 14px; }
+  .linkbtn { border: 0; background: none; padding: 0; color: var(--accent-text); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .linkbtn[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 
   .notice { border-radius: 10px; padding: 12px 14px; margin-bottom: 20px; font-size: 15px; max-width: 520px; }
   .notice.error { background: var(--error-soft); color: var(--error); }
-  .notice.ok { background: var(--ok-soft); color: var(--pine-dark); }
+  .notice.ok { background: var(--ok-soft); color: var(--ok-text); }
   .notice:empty { display: none; }
+
+  .banner {
+    display: flex; gap: 10px; align-items: flex-start;
+    border: 1.5px dashed var(--brass); background: var(--brass-soft);
+    border-radius: 10px; padding: 10px 14px; margin: 0 0 20px; font-size: 14px; max-width: 520px;
+  }
+  .banner code { font-family: var(--mono); font-size: 13px; }
+  .banner.warn { justify-content: space-between; align-items: center; flex-wrap: wrap; }
 
   /* ---------- OTP code: the centerpiece ---------- */
   .otp { display: flex; gap: clamp(6px, 1.6vw, 12px); margin: 8px 0 4px; }
@@ -117,8 +162,9 @@
     border: 2px solid var(--line); border-radius: 12px; background: var(--brass-soft);
     caret-color: var(--pine);
   }
-  .otp input:focus { border-color: var(--brass); background: #fff; outline: none; }
+  .otp input:focus { border-color: var(--brass); background: var(--paper); outline: none; }
   .otp input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brass); }
+  .otp input:disabled { opacity: .5; }
   .otp.invalid input { border-color: var(--error); background: var(--error-soft); }
   .otp.unlocked input {
     animation: unlock .4s ease forwards;
@@ -127,6 +173,7 @@
   @keyframes unlock { to { background: var(--pine); border-color: var(--pine); color: #fff; } }
   .otp-meta { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 12px 0 22px; }
   .otp-meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .otp-meta strong.expired { color: var(--error); }
 
   /* ---------- Session ---------- */
   .profile { display: grid; gap: 4px; margin-bottom: 24px; }
@@ -136,17 +183,17 @@
   .facts div { background: var(--sage); border-radius: 12px; padding: 12px 14px; }
   .facts dt { font-size: 13px; color: var(--muted); }
   .facts dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-  details { border-top: 1px solid var(--line); padding: 16px 0; }
-  details:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  details.section { border-top: 1px solid var(--line); padding: 16px 0; }
+  details.section:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 24px; }
   summary { cursor: pointer; font-weight: 700; }
   details form { margin-top: 16px; }
   pre.token {
-    margin: 14px 0 0; padding: 14px; border-radius: 10px; background: var(--ink); color: #DCEBE5;
+    margin: 14px 0 0; padding: 14px; border-radius: 10px; background: var(--console); color: #DCEBE5;
     font: 13px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all;
   }
 
   /* ---------- Request log ---------- */
-  aside.log { position: sticky; top: 16px; background: var(--ink); color: #DCEBE5; border-radius: 18px; padding: 20px; }
+  aside.log { position: sticky; top: 16px; background: var(--console); color: #DCEBE5; border-radius: 18px; padding: 20px; border: 1px solid #1F3A31; }
   @media (max-width: 860px) { aside.log { position: static; } }
   .log-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
   .log h3 { margin: 0; font-size: 17px; color: #fff; }
@@ -164,9 +211,13 @@
   .log li.s5 .code { color: #E2675C; }
   .log .msg { color: #9DB5AC; font-family: var(--font); font-size: 13px; }
   .log .empty { color: #9DB5AC; font-size: 14px; }
+  .log details { margin-top: 4px; }
+  .log summary { font: 600 12px var(--font); color: var(--brass); }
+  .log pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; color: #C9DCD4; font: 12px/1.5 var(--mono); }
+  .log pre b { color: #9DB5AC; font-weight: 400; }
 
   footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
-  footer a { color: var(--pine); }
+  footer a { color: var(--accent-text); }
 
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
@@ -188,13 +239,13 @@
       <li data-n="3" id="step-3"><span>Session</span></li>
     </ol>
 
-    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" tabindex="-1"></div>
 
     <!-- Step 1: create an account / sign in -->
     <section id="view-auth">
       <div class="tabs" role="tablist" aria-label="Choose an option">
         <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form-login">Sign in</button>
-        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register">Create account</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register" tabindex="-1">Create account</button>
       </div>
 
       <form id="form-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
@@ -216,9 +267,9 @@
         </label>
         <label>Password
           <span class="hint">At least 8 characters, with letters and numbers.</span>
-          <input type="password" name="password" autocomplete="new-password" required minlength="8">
+          <input type="password" name="password" autocomplete="new-password" required minlength="8" data-strength>
         </label>
-        <div class="row"><button class="btn" type="submit">Create account</button></div>
+        <div class="row"><button class="btn" type="submit">Create account and get a code</button></div>
       </form>
     </section>
 
@@ -226,11 +277,15 @@
     <section id="view-code" hidden>
       <h2>Enter the code</h2>
       <p class="lead">We sent it to <strong id="code-email"></strong>. If it isn't in your inbox, check spam or promotions.</p>
+      <div class="banner" id="dev-banner" hidden>
+        <span aria-hidden="true">⌨</span>
+        <span><strong>Development mode:</strong> no email is sent. The code is printed in the terminal running the server (<code>EMAIL_BACKEND=console</code>).</span>
+      </div>
       <form id="form-code" novalidate>
         <div class="otp" id="otp" role="group" aria-label="6-digit code"></div>
         <div class="otp-meta">
-          <span>Expires in <strong id="otp-expiry">15:00</strong></span>
-          <span><button type="button" class="linkbtn" id="btn-resend" disabled>Resend code</button> <span id="resend-wait"></span></span>
+          <span>Expires in <strong id="otp-expiry">--:--</strong></span>
+          <span><button type="button" class="linkbtn" id="btn-resend" disabled>Send a new code</button> <span id="resend-wait"></span></span>
         </div>
         <div class="row">
           <button class="btn" type="submit" id="btn-verify">Verify code</button>
@@ -245,13 +300,17 @@
         <span class="name" id="p-name"></span>
         <span class="email" id="p-email"></span>
       </div>
+      <div class="banner warn" id="expiry-warning" role="status" hidden>
+        <span>Your session ends in <strong id="warn-left">--:--</strong>.</span>
+        <button type="button" class="btn small" id="btn-stay">Stay signed in</button>
+      </div>
       <dl class="facts">
-        <div><dt>Token expires in</dt><dd id="token-left">--:--</dd></div>
+        <div><dt>Session ends in</dt><dd id="token-left">--:--</dd></div>
         <div><dt>Account created</dt><dd id="p-created"></dd></div>
         <div><dt>User no.</dt><dd id="p-id"></dd></div>
       </dl>
 
-      <details>
+      <details class="section">
         <summary>Change name</summary>
         <form id="form-name" novalidate>
           <label>Full name
@@ -260,7 +319,7 @@
           <div class="row"><button class="btn" type="submit">Save name</button></div>
         </form>
       </details>
-      <details>
+      <details class="section">
         <summary>Change password</summary>
         <form id="form-password" novalidate>
           <label>Current password
@@ -268,12 +327,12 @@
           </label>
           <label>New password
             <span class="hint">At least 8 characters, with letters and numbers. Your other sessions will be closed.</span>
-            <input type="password" name="new_password" autocomplete="new-password" required minlength="8">
+            <input type="password" name="new_password" autocomplete="new-password" required minlength="8" data-strength>
           </label>
           <div class="row"><button class="btn" type="submit">Save password</button></div>
         </form>
       </details>
-      <details>
+      <details class="section">
         <summary>See what's inside the token</summary>
         <p class="hint" style="margin:12px 0 0">The data carried inside the JWT. It's signed with the server's key, so it can't be altered.</p>
         <pre class="token" id="token-payload"></pre>
@@ -291,7 +350,7 @@
       <h3 id="log-title">API requests</h3>
       <button type="button" class="linkbtn" id="btn-clear-log">Clear</button>
     </div>
-    <p>Every action on the page and the server's response.</p>
+    <p>Every action on the page and the server's response. Open an entry to see the JSON (passwords hidden).</p>
     <ol id="log"><li class="empty">No requests yet.</li></ol>
   </aside>
 
@@ -304,7 +363,13 @@
 
   // ---------- State ----------
   const TOKEN_KEY = "otp_auth_token";
-  const state = { email: "", token: null, otpExpiresAt: 0, resendAt: 0, tokenExp: 0, timer: null };
+  const WARN_BEFORE_MS = 2 * 60 * 1000;  // warn this long before the session ends
+  const state = {
+    email: "", token: null, otpExpiresAt: 0, resendAt: 0, tokenExp: 0, timer: null,
+    expiredNotified: false,
+    // Defaults until /info answers (the server's settings win).
+    otp: { expires_in: 900, resend_cooldown: 60, max_attempts: 5 },
+  };
 
   const $ = (sel) => document.querySelector(sel);
   const store = {
@@ -316,6 +381,9 @@
   // ---------- Messages ----------
   function notify(text, kind = "ok") {
     const el = $("#notice");
+    // Errors interrupt a screen reader; confirmations wait their turn.
+    el.setAttribute("role", kind === "error" ? "alert" : "status");
+    el.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
     el.className = "notice " + kind;
     el.textContent = text || "";
   }
@@ -325,12 +393,13 @@
     code: "Code", current_password: "Current password", new_password: "New password",
   };
 
+  const cleanMsg = (m) => String(m || "").replace(/^Value error, /, "");
+
   function errorText(data, status) {
     if (data && Array.isArray(data.detail)) {
       return data.detail.map((e) => {
-        const msg = String(e.message || "").replace(/^Value error, /, "");
         const field = FIELD_NAMES[e.field] || e.field;
-        return field ? `${field}: ${msg}` : msg;
+        return field ? `${field}: ${cleanMsg(e.message)}` : cleanMsg(e.message);
       }).join(". ");
     }
     if (data && typeof data.detail === "string") return data.detail;
@@ -338,8 +407,106 @@
     return `The server answered ${status}.`;
   }
 
+  // ---------- Field errors ----------
+  function fieldError(input, message) {
+    const label = input.closest("label");
+    let span = label.querySelector(".field-error");
+    if (!span) {
+      span = document.createElement("span");
+      span.className = "field-error";
+      span.id = `err-${input.form.id}-${input.name}`;
+      label.append(span);
+    }
+    span.textContent = message || "";
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", span.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
+  }
+
+  function clearFieldErrors(form) {
+    form.querySelectorAll("input[name]").forEach((i) => fieldError(i, ""));
+  }
+
+  // Quick checks before calling the server; it validates again anyway.
+  function checkForm(form) {
+    clearFieldErrors(form);
+    let first = null;
+    form.querySelectorAll("input[name]").forEach((input) => {
+      const v = input.value;
+      const name = FIELD_NAMES[input.name] || "This field";
+      let msg = "";
+      if (input.required && !v.trim()) msg = `${name} is required.`;
+      else if (input.type === "email" && input.validity.typeMismatch) msg = "Enter a valid email address.";
+      else if (input.minLength > 0 && v.trim().length < input.minLength) msg = `Use at least ${input.minLength} characters.`;
+      else if (input.hasAttribute("data-strength") && !(/[A-Za-z]/.test(v) && /\d/.test(v))) msg = "Use at least one letter and one number.";
+      if (msg) { fieldError(input, msg); first ??= input; }
+    });
+    if (first) first.focus();
+    return !first;
+  }
+
+  // Puts the server's 422 messages under the matching fields.
+  function showServerFieldErrors(form, data) {
+    if (!data || !Array.isArray(data.detail)) return;
+    let first = null;
+    data.detail.forEach((e) => {
+      const input = form.elements[e.field];
+      if (input instanceof HTMLInputElement) { fieldError(input, cleanMsg(e.message)); first ??= input; }
+    });
+    first?.focus();
+  }
+
+  document.addEventListener("input", (e) => {
+    if (e.target.matches?.('input[aria-invalid="true"]')) fieldError(e.target, "");
+  });
+
+  // ---------- Show / hide password ----------
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const wrap = document.createElement("div");
+    wrap.className = "pw";
+    input.replaceWith(wrap);
+    wrap.append(input);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Show";
+    btn.setAttribute("aria-label", "Show password");
+    btn.setAttribute("aria-pressed", "false");
+    btn.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+      btn.setAttribute("aria-pressed", String(show));
+      input.focus();
+    });
+    wrap.append(btn);
+  });
+
+  function hidePasswords(form) {
+    form.querySelectorAll(".pw input").forEach((input) => {
+      input.type = "password";
+      const btn = input.nextElementSibling;
+      btn.textContent = "Show";
+      btn.setAttribute("aria-pressed", "false");
+    });
+  }
+
   // ---------- Request log ----------
-  function logRequest(method, path, status, message) {
+  function redact(value) {
+    if (!value || typeof value !== "object") return value;
+    const out = Array.isArray(value) ? [] : {};
+    for (const [k, v] of Object.entries(value)) {
+      if (/password/i.test(k)) out[k] = "••••••••";
+      else if (k === "access_token" && typeof v === "string") out[k] = v.slice(0, 16) + "…";
+      else out[k] = redact(v);
+    }
+    return out;
+  }
+
+  function logRequest(method, path, status, message, reqBody, resBody) {
     const list = $("#log");
     list.querySelector(".empty")?.remove();
     const li = document.createElement("li");
@@ -349,6 +516,19 @@
     li.querySelector(".req").textContent = `${time}  ${method} ${path}`;
     li.querySelector(".code").textContent = status === 0 ? "no response" : status;
     li.querySelector(".msg").textContent = message || "";
+    if (reqBody || resBody) {
+      const det = document.createElement("details");
+      det.innerHTML = "<summary>JSON</summary><pre></pre>";
+      const pre = det.querySelector("pre");
+      const part = (title, obj) => {
+        const b = document.createElement("b");
+        b.textContent = title + "\n";
+        pre.append(b, JSON.stringify(redact(obj), null, 2) + "\n");
+      };
+      if (reqBody) part("request", reqBody);
+      if (resBody) part("response", resBody);
+      li.append(det);
+    }
     list.prepend(li);
   }
 
@@ -361,12 +541,12 @@
     try {
       res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     } catch {
-      logRequest(method, path, 0, "Couldn't connect");
+      logRequest(method, path, 0, "Couldn't connect", body);
       return { ok: false, status: 0, data: null, headers: new Headers() };
     }
     try { data = await res.json(); } catch {}
     const summary = res.ok ? (data?.message || "") : errorText(data, res.status);
-    logRequest(method, path, res.status, summary);
+    logRequest(method, path, res.status, summary, body, data);
     return { ok: res.ok, status: res.status, data, headers: res.headers };
   }
 
@@ -390,45 +570,90 @@
     });
   }
 
-  function selectTab(name) {
+  // ---------- Tabs (arrow keys move between them) ----------
+  const tabs = [$("#tab-login"), $("#tab-register")];
+  function selectTab(name, focus = false) {
     const isLogin = name === "login";
-    $("#tab-login").setAttribute("aria-selected", String(isLogin));
-    $("#tab-register").setAttribute("aria-selected", String(!isLogin));
+    tabs.forEach((t) => {
+      const on = (t.id === "tab-login") === isLogin;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
     $("#form-login").hidden = !isLogin;
     $("#form-register").hidden = isLogin;
   }
-  $("#tab-login").addEventListener("click", () => { selectTab("login"); notify(""); });
-  $("#tab-register").addEventListener("click", () => { selectTab("register"); notify(""); });
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => { selectTab(i === 0 ? "login" : "register"); notify(""); });
+    t.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === "Home" ? 0 : e.key === "End" ? 1 : 1 - i;
+      selectTab(next === 0 ? "login" : "register", true);
+      notify("");
+    });
+  });
 
-  // ---------- Step 1: sign-up ----------
+  // ---------- Step 1: sign-in (also used right after sign-up) ----------
+  async function requestCode(email, password) {
+    const r = await api("POST", "/auth/login", { email, password });
+    if (r.ok) {
+      state.email = email.trim().toLowerCase();
+      startCodeStep(r.data.expires_in, r.data.resend_after);
+      return { ok: true, message: r.data.message };
+    }
+    // A code was sent less than a minute ago: it still works, so go and type it.
+    if (r.status === 429 && r.headers.get("X-OTP-Pending") === "true") {
+      const wait = Number(r.headers.get("Retry-After")) || state.otp.resend_cooldown;
+      const elapsed = Math.max(0, state.otp.resend_cooldown - wait);
+      state.email = email.trim().toLowerCase();
+      startCodeStep(state.otp.expires_in - elapsed, wait);
+      return { ok: true, message: "We already sent you a code a moment ago. Enter that one, or ask for a new code when the timer ends." };
+    }
+    return { ok: false, r };
+  }
+
   $("#form-register").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    const form = ev.target;
+    if (!checkForm(form)) return notify("");
     const btn = ev.submitter;
-    const data = formData(ev.target);
+    const data = formData(form);
     busy(btn, true);
     const r = await api("POST", "/auth/register", data);
+    if (!r.ok) {
+      busy(btn, false);
+      showServerFieldErrors(form, r.data);
+      return notify(errorText(r.data, r.status), "error");
+    }
+    // The account exists: sign in straight away with the same password.
+    const login = await requestCode(data.email, data.password);
     busy(btn, false);
-    if (!r.ok) return notify(errorText(r.data, r.status), "error");
-    ev.target.reset();
+    form.reset();
+    hidePasswords(form);
+    if (login.ok) return notify("Account created. " + login.message);
     selectTab("login");
     $("#form-login").email.value = data.email;
     $("#form-login").password.focus();
-    notify("Account created. Now sign in with your password.");
+    notify("Account created, but the code couldn't be sent: " + errorText(login.r.data, login.r.status), "error");
   });
 
-  // ---------- Step 1: sign-in ----------
   $("#form-login").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    const form = ev.target;
+    if (!checkForm(form)) return notify("");
     const btn = ev.submitter;
-    const data = formData(ev.target);
+    const data = formData(form);
     busy(btn, true);
-    const r = await api("POST", "/auth/login", data);
+    const result = await requestCode(data.email, data.password);
     busy(btn, false);
-    if (!r.ok) return notify(errorText(r.data, r.status), "error");
-    ev.target.password.value = "";
-    state.email = data.email.trim().toLowerCase();
-    startCodeStep();
-    notify(r.data?.message || "Code sent.");
+    if (!result.ok) {
+      showServerFieldErrors(form, result.r.data);
+      return notify(errorText(result.r.data, result.r.status), "error");
+    }
+    form.password.value = "";
+    hidePasswords(form);
+    notify(result.message);
   });
 
   // ---------- Step 2: code ----------
@@ -472,11 +697,21 @@
     });
   });
 
-  function resetCells() { cells.forEach((c) => (c.value = "")); otpBox.classList.remove("invalid", "unlocked"); }
+  function setCodeEnabled(on) {
+    cells.forEach((c) => (c.disabled = !on));
+    $("#btn-verify").disabled = !on;
+  }
 
-  function startCodeStep() {
-    state.otpExpiresAt = Date.now() + 15 * 60 * 1000;
-    state.resendAt = Date.now() + 60 * 1000;
+  function resetCells() {
+    cells.forEach((c) => (c.value = ""));
+    otpBox.classList.remove("invalid", "unlocked");
+    setCodeEnabled(true);
+    state.expiredNotified = false;
+  }
+
+  function startCodeStep(expiresIn, resendAfter) {
+    state.otpExpiresAt = Date.now() + expiresIn * 1000;
+    state.resendAt = Date.now() + resendAfter * 1000;
     $("#code-email").textContent = state.email;
     resetCells();
     showStep(2);
@@ -496,7 +731,11 @@
       otpBox.classList.add("invalid");
       cells.forEach((c) => (c.value = ""));
       cells[0].focus();
-      return notify(errorText(r.data, r.status).replace(/\.$/, "") + ". After 5 failed attempts the code is cancelled.", "error");
+      let msg = errorText(r.data, r.status);
+      if (r.status === 401) {
+        msg = `That code didn't work. Check it and try again: after ${state.otp.max_attempts} wrong tries the code is cancelled and you'll need a new one.`;
+      }
+      return notify(msg, "error");
     }
     otpBox.classList.add("unlocked");
     setToken(r.data.access_token);
@@ -508,15 +747,17 @@
     const btn = $("#btn-resend");
     btn.disabled = true;
     const r = await api("POST", "/auth/resend-otp", { email: state.email });
-    if (!r.ok) return notify(errorText(r.data, r.status), "error");
-    state.otpExpiresAt = Date.now() + 15 * 60 * 1000;
-    state.resendAt = Date.now() + 60 * 1000;
-    resetCells();
-    cells[0].focus();
+    if (!r.ok) { tick(); return notify(errorText(r.data, r.status), "error"); }
+    startCodeStep(r.data.expires_in, r.data.resend_after);
     notify("If your sign-in is still in progress, we sent you a new code. The previous one no longer works.");
   });
 
-  $("#btn-back").addEventListener("click", () => { notify(""); showStep(1); selectTab("login"); });
+  $("#btn-back").addEventListener("click", () => {
+    notify("");
+    showStep(1);
+    selectTab("login");
+    $("#form-login").email.focus();
+  });
 
   // ---------- Step 3: session ----------
   function decodeJwt(token) {
@@ -542,6 +783,8 @@
     state.token = null;
     state.tokenExp = 0;
     store.clear();
+    $("#expiry-warning").hidden = true;
+    document.querySelectorAll("#view-session details").forEach((d) => (d.open = false));
     showStep(1);
     selectTab("login");
     notify(message, kind);
@@ -570,45 +813,57 @@
 
   $("#form-name").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    const form = ev.target;
+    if (!checkForm(form)) return notify("");
     const btn = ev.submitter;
     busy(btn, true);
-    const r = await protectedCall("PUT", "/users/profile", { full_name: ev.target.full_name.value });
+    const r = await protectedCall("PUT", "/users/profile", { full_name: form.full_name.value });
     busy(btn, false);
     if (!r) return;
-    if (!r.ok) return notify(errorText(r.data, r.status), "error");
+    if (!r.ok) { showServerFieldErrors(form, r.data); return notify(errorText(r.data, r.status), "error"); }
     $("#p-name").textContent = r.data.full_name;
-    ev.target.closest("details").open = false;
+    form.closest("details").open = false;
     notify("Name saved.");
   });
 
   $("#form-password").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    const form = ev.target;
+    if (!checkForm(form)) return notify("");
     const btn = ev.submitter;
     busy(btn, true);
-    const r = await protectedCall("PUT", "/users/profile", formData(ev.target));
+    const r = await protectedCall("PUT", "/users/profile", formData(form));
     busy(btn, false);
     if (!r) return;
-    if (!r.ok) return notify(errorText(r.data, r.status), "error");
-    ev.target.reset();
-    ev.target.closest("details").open = false;
+    if (!r.ok) {
+      showServerFieldErrors(form, r.data);
+      if (r.status === 400 && /current password/i.test(r.data?.detail || "")) fieldError(form.current_password, r.data.detail);
+      return notify(errorText(r.data, r.status), "error");
+    }
+    form.reset();
+    hidePasswords(form);
+    form.closest("details").open = false;
     notify("Password saved. Your other sessions were closed.");
   });
 
-  $("#btn-refresh").addEventListener("click", async (ev) => {
-    busy(ev.currentTarget, true);
+  async function renewToken(button) {
+    busy(button, true);
     const r = await protectedCall("POST", "/auth/refresh");
-    busy($("#btn-refresh"), false);
+    busy(button, false);
     if (!r) return;
     if (!r.ok) return notify(errorText(r.data, r.status), "error");
     setToken(r.data.access_token);
     tick();
-    notify("Token renewed. The previous one was revoked.");
-  });
+    notify("Token renewed: your session was extended. The previous token was revoked.");
+  }
+  $("#btn-refresh").addEventListener("click", (ev) => renewToken(ev.currentTarget));
+  $("#btn-stay").addEventListener("click", (ev) => renewToken(ev.currentTarget));
 
   $("#btn-logout").addEventListener("click", async (ev) => {
-    busy(ev.currentTarget, true);
+    const btn = ev.currentTarget;
+    busy(btn, true);
     const r = await protectedCall("POST", "/auth/logout");
-    busy($("#btn-logout"), false);
+    busy(btn, false);
     if (!r) return;
     clearSession(r.ok ? "Signed out. That token no longer works." : errorText(r.data, r.status), r.ok ? "ok" : "error");
   });
@@ -628,19 +883,41 @@
     const now = Date.now();
     if (!$("#view-code").hidden) {
       const left = state.otpExpiresAt - now;
-      $("#otp-expiry").textContent = left > 0 ? mmss(left) : "expired";
+      const expiry = $("#otp-expiry");
+      expiry.textContent = left > 0 ? mmss(left) : "expired";
+      expiry.classList.toggle("expired", left <= 0);
       const wait = state.resendAt - now;
-      $("#btn-resend").disabled = wait > 0;
+      const resend = $("#btn-resend");
+      resend.disabled = wait > 0;
       $("#resend-wait").textContent = wait > 0 ? `in ${Math.ceil(wait / 1000)} s` : "";
+      if (left <= 0 && !state.expiredNotified) {
+        state.expiredNotified = true;
+        setCodeEnabled(false);
+        notify("This code has expired. Ask for a new one to keep signing in.", "error");
+        if (!resend.disabled) resend.focus();
+      }
     }
     if (!$("#view-session").hidden && state.tokenExp) {
       const left = state.tokenExp - now;
-      $("#token-left").textContent = left > 0 ? mmss(left) : "expired";
+      if (left <= 0) {
+        clearSession("Your session ended. Sign in again to continue.", "error");
+      } else {
+        $("#token-left").textContent = mmss(left);
+        $("#warn-left").textContent = mmss(left);
+        $("#expiry-warning").hidden = left > WARN_BEFORE_MS;
+      }
     }
     state.timer = setTimeout(tick, 1000);
   }
 
-  // ---------- Start: restore the session if the tab was reloaded ----------
+  // ---------- Start ----------
+  // The server's OTP timings, and whether codes go to its terminal (development).
+  fetch("/info").then((r) => r.json()).then((info) => {
+    if (info.otp) state.otp = info.otp;
+    $("#dev-banner").hidden = !info.otp_in_console;
+  }).catch(() => {});
+
+  // Restore the session if the tab was reloaded.
   const saved = store.get();
   if (saved && decodeJwt(saved)?.exp * 1000 > Date.now()) {
     setToken(saved);

@@ -145,3 +145,24 @@ def test_protected_paths():
     assert is_protected("/auth/refresh")
     assert not is_protected("/auth/login")
     assert not is_protected("/users-public")
+
+
+# ---------- Startup checks ----------
+
+def test_production_refuses_the_compose_placeholder_key(monkeypatch):
+    """The placeholder SECRET_KEY from docker-compose.yml can't be used in production."""
+    import asyncio
+
+    from app.config import INSECURE_KEY_PREFIX
+    from app.main import app, lifespan
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "email_backend", "brevo_api")
+    monkeypatch.setattr(settings, "secret_key", INSECURE_KEY_PREFIX + "-0123456789abcdef0123456789")
+
+    async def start():
+        async with lifespan(app):
+            pass
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        asyncio.run(start())

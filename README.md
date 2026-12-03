@@ -4,20 +4,47 @@
 
 English · [Español](README.es.md)
 
-The user signs in with an email and password, receives a **6-digit OTP code** by email (valid for 15 minutes) and, once it's verified, gets a **JWT** for the protected routes.
+A FastAPI backend for sign-in with two factors. The user enters an email and password, receives a **6-digit code by email** (valid for 15 minutes) and, once it's verified, gets a **JWT** for the protected routes. Tokens can be renewed and revoked, and sign-in never reveals which emails have an account.
 
-**Full technical report (in Spanish):** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf)
+It comes with a web page that walks through the whole flow and shows every API request and response as it happens, so you can see what the backend does without opening Swagger.
 
-| | |
-|---|---|
-| Author | Erick Fabián Donado Fonseca |
-| Course | Software Development — midterm project |
-| Instructor | Rafael Bladimir Pérez Meriño |
-| University | Universidad Simón Bolívar, Barranquilla |
+**Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Docker
 
-**Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Uvicorn · Railway
+## Try it in one command
 
-The report covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, so its screenshots show the Spanish version.
+With [Docker](https://docs.docker.com/get-docker/):
+
+```bash
+git clone https://github.com/KanuSaru/otp-auth-fastapi.git
+cd otp-auth-fastapi
+docker compose up
+```
+
+Open http://localhost:8000. No email is sent in this mode: the code is printed in the terminal running `docker compose`, and the page tells you so. The interactive API docs are at http://localhost:8000/docs.
+
+The compose file uses a placeholder `SECRET_KEY` so it starts without any setup. It's fine for trying the project locally, and the app refuses to start with it in production. To use your own settings (a real key, Gmail or Brevo), copy `.env.example` to `.env` and edit it: compose reads it automatically.
+
+## How sign-in works
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as API
+    participant M as Email
+
+    U->>A: POST /auth/login (email + password)
+    A->>A: Check the password with bcrypt
+    A->>M: 6-digit code (stored only as an HMAC)
+    A-->>U: 200 "Code sent" + expires_in, resend_after
+    M-->>U: The code arrives
+    U->>A: POST /auth/verify-otp (email + code)
+    A->>A: Check expiry, attempts, single use
+    A-->>U: JWT (its hash is saved as a session)
+    U->>A: GET /users/profile (Bearer JWT)
+    A-->>U: Profile
+    U->>A: POST /auth/refresh or /auth/logout
+    A->>A: Revoke the current token
+```
 
 ## Security
 
@@ -28,14 +55,11 @@ The report covers the architecture, data model, implementation, security measure
 - **Rate limits** per IP and route on sign-up, sign-in, OTP checks and resends, plus a 60-second wait between codes.
 - **Validation errors** never echo the submitted values, and unexpected errors return a generic 500.
 
-## Run it locally
+## Run it without Docker
 
 Needs Python 3.10 or later.
 
 ```bash
-git clone https://github.com/KanuSaru/otp-auth-fastapi.git
-cd otp-auth-fastapi
-
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -64,7 +88,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-29 tests: 14 unit and 15 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13.
+31 tests: 15 unit and 16 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
 
 ## Endpoints
 
@@ -78,18 +102,34 @@ pytest
 | POST | `/auth/logout` | Sign out and revoke the token | Yes |
 | GET | `/users/profile` | View the profile | Yes |
 | PUT | `/users/profile` | Update the name or password | Yes |
+| GET | `/info` | API version and OTP timings | No |
+| GET | `/health` | Health check | No |
+
+`/auth/login` and `/auth/resend-otp` return `expires_in` and `resend_after` (in seconds) with the message. If a code was sent less than a minute earlier, `/auth/login` answers 429 with `Retry-After` and `X-OTP-Pending: true`: the earlier code still works, so a client can go straight to the code step.
 
 ## Deployment
 
-It was deployed on Railway during the course; that deployment is no longer running, so run it locally as shown above to try it. To deploy it on Railway again, every push to `main` redeploys. `railway.json` sets the Uvicorn start command and the `/health` check. The SQLite database lives on a volume mounted at `/data`.
+It was deployed on Railway during the course; that deployment is no longer running. To deploy it again, any host that runs a Docker image works (Railway, Render, Fly.io…). Mount a volume at `/data` for the SQLite database, and set these variables:
 
 | Variable | Production value |
 |---|---|
 | `ENVIRONMENT` | `production` |
 | `SECRET_KEY` | a random key of at least 32 characters |
-| `DATABASE_URL` | `sqlite:////data/auth.db` |
+| `DATABASE_URL` | `sqlite:////data/auth.db` (the image's default) |
 | `EMAIL_BACKEND` | `brevo_api` |
 | `EMAIL_FROM` | a verified Brevo sender |
 | `BREVO_API_KEY` | the Brevo API key |
+| `FORWARDED_ALLOW_IPS` | the host's proxy IPs (or `*` if only the proxy can reach the app), so the rate limit sees real client IPs |
 
-Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
+On Railway, every push to `main` redeploys; `railway.json` sets the start command and the `/health` check. Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
+
+## About
+
+| | |
+|---|---|
+| Author | Erick Fabián Donado Fonseca |
+| Course | Software Development — midterm project |
+| Instructor | Rafael Bladimir Pérez Meriño |
+| University | Universidad Simón Bolívar, Barranquilla |
+
+**Full technical report (in Spanish):** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf). It covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, and the web page and Docker setup were improved later, so its screenshots show the earlier Spanish version.

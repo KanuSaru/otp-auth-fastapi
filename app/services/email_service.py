@@ -47,13 +47,18 @@ def build_otp_content(full_name: str, code: str) -> tuple[str, str, str]:
         f"It's valid for {minutes} minutes and can only be used once.\n"
         "If you didn't try to sign in, ignore this email and change your password.\n"
     )
+    # Same palette as the web page (sage, pine, brass). Inline styles only:
+    # most email clients ignore <style> blocks.
     html = f"""\
-<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto">
-  <h2 style="color:#1f2937">Hi {safe_name},</h2>
-  <p>Your verification code is:</p>
-  <p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#2563eb">{code}</p>
-  <p>It's valid for <strong>{minutes} minutes</strong> and can only be used once.</p>
-  <p style="color:#6b7280;font-size:12px">If you didn't try to sign in, ignore this email.</p>
+<div style="background:#EEF3F1;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;color:#13261F">
+  <div style="max-width:440px;margin:0 auto;background:#FFFFFF;border:1px solid #D3DFDA;border-radius:16px;padding:28px">
+    <p style="margin:0 0 4px;font-size:13px;font-weight:bold;color:#1F6F5C;text-transform:uppercase;letter-spacing:1px">Sign-in code</p>
+    <h2 style="margin:0 0 16px;font-size:22px">Hi {safe_name},</h2>
+    <p style="margin:0 0 12px">Enter this code to finish signing in:</p>
+    <p style="margin:0 0 16px;padding:14px 0;background:#FBF1D8;border:2px solid #E3B23C;border-radius:12px;text-align:center;font:bold 34px/1 'Courier New',monospace;letter-spacing:10px">{code}</p>
+    <p style="margin:0 0 20px">It's valid for <strong>{minutes} minutes</strong> and works only once.</p>
+    <p style="margin:0;padding-top:16px;border-top:1px solid #D3DFDA;color:#5B6F67;font-size:13px">If you didn't try to sign in, someone may know your password: ignore this email and change it.</p>
+  </div>
 </div>"""
     return subject, text, html
 

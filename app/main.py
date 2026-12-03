@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
-from app.config import settings
+from app.config import INSECURE_KEY_PREFIX, settings
 from app.database import init_db
 from app.middleware import JWTAuthMiddleware
 from app.routes import auth, users
@@ -30,6 +30,9 @@ async def lifespan(_app: FastAPI):
     if settings.environment == "production" and settings.email_backend == "console":
         # The "console" backend prints the OTP: it must never be used in production.
         raise RuntimeError("EMAIL_BACKEND=console is not allowed in production")
+    if settings.environment == "production" and settings.secret_key.startswith(INSECURE_KEY_PREFIX):
+        # docker-compose.yml ships a placeholder key so it starts with one command.
+        raise RuntimeError("Set your own SECRET_KEY: the docker-compose placeholder is not allowed in production")
     init_db()
     logger.info("App started (environment=%s, email=%s)", settings.environment, settings.email_backend)
     yield
@@ -98,8 +101,22 @@ def home() -> FileResponse:
 
 @app.get("/info", tags=["Status"])
 def info() -> dict:
-    """Basic information about the API."""
-    return {"name": settings.app_name, "version": __version__, "docs": "/docs"}
+    """Basic information about the API and the OTP timings.
+
+    ``otp_in_console`` is true when codes are printed in the server's terminal
+    instead of emailed (local development), so the web page can say so.
+    """
+    return {
+        "name": settings.app_name,
+        "version": __version__,
+        "docs": "/docs",
+        "otp": {
+            "expires_in": settings.otp_expire_minutes * 60,
+            "resend_cooldown": settings.otp_resend_cooldown_seconds,
+            "max_attempts": settings.otp_max_attempts,
+        },
+        "otp_in_console": settings.email_backend == "console",
+    }
 
 
 @app.get("/health", tags=["Status"])

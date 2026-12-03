@@ -18,7 +18,7 @@ from app.database import get_db
 from app.middleware import get_current_session
 from app.models import LoginSession, OTPCode, User
 from app.rate_limit import rate_limit
-from app.schemas import MessageOut, OTPResend, OTPVerify, TokenOut, UserLogin, UserOut, UserRegister
+from app.schemas import MessageOut, OTPResend, OTPSentOut, OTPVerify, TokenOut, UserLogin, UserOut, UserRegister
 from app.security import DUMMY_PASSWORD_HASH, create_access_token, hash_password, hash_token, verify_password
 from app.services import email_service, otp_service
 
@@ -43,6 +43,15 @@ def _issue_token(db: Session, user: User) -> TokenOut:
     db.add(LoginSession(user_id=user.id, token=hash_token(token), expires_at=expires_at))
     db.commit()
     return TokenOut(access_token=token, expires_in=settings.access_token_expire_minutes * 60)
+
+
+def _otp_sent(message: str) -> OTPSentOut:
+    """Builds the answer for a sent code with the configured timings."""
+    return OTPSentOut(
+        message=message,
+        expires_in=settings.otp_expire_minutes * 60,
+        resend_after=settings.otp_resend_cooldown_seconds,
+    )
 
 
 def _send_new_otp(db: Session, user: User) -> None:
@@ -101,7 +110,7 @@ def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
 
 @router.post(
     "/login",
-    response_model=MessageOut,
+    response_model=OTPSentOut,
     dependencies=[Depends(rate_limit(5, 60))],
     responses={
         401: {"description": "Invalid credentials"},
@@ -109,11 +118,16 @@ def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
         503: {"description": "The email couldn't be sent"},
     },
 )
-def login(data: UserLogin, db: Session = Depends(get_db)) -> MessageOut:
+def login(data: UserLogin, db: Session = Depends(get_db)) -> OTPSentOut:
     """Sign-in step 1: checks email and password and emails an OTP.
 
     An unknown email gets exactly the same answer as a wrong password (and
     takes the same time), so it doesn't reveal which emails exist.
+
+    If a code was sent less than a minute ago the answer is 429 with
+    ``Retry-After`` and ``X-OTP-Pending: true``: the earlier code still works,
+    so a client can go straight to the code step. (The password was already
+    checked, so this reveals nothing to someone without it.)
     """
     user = _get_user_by_email(db, data.email)
     password_ok = verify_password(data.password, user.password_hash if user else DUMMY_PASSWORD_HASH)
@@ -125,11 +139,11 @@ def login(data: UserLogin, db: Session = Depends(get_db)) -> MessageOut:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             f"A code was already sent. Wait {wait} seconds to ask for another.",
-            headers={"Retry-After": str(wait)},
+            headers={"Retry-After": str(wait), "X-OTP-Pending": "true"},
         )
 
     _send_new_otp(db, user)
-    return MessageOut(message=f"Code sent by email. It's valid for {settings.otp_expire_minutes} minutes.")
+    return _otp_sent(f"Code sent by email. It's valid for {settings.otp_expire_minutes} minutes.")
 
 
 @router.post(
@@ -153,22 +167,20 @@ def verify_otp(data: OTPVerify, db: Session = Depends(get_db)) -> TokenOut:
 
 @router.post(
     "/resend-otp",
-    response_model=MessageOut,
+    response_model=OTPSentOut,
     dependencies=[Depends(rate_limit(3, 60))],
     responses={429: {"description": "Too many requests"}},
 )
-def resend_otp(data: OTPResend, db: Session = Depends(get_db)) -> MessageOut:
+def resend_otp(data: OTPResend, db: Session = Depends(get_db)) -> OTPSentOut:
     """Sends a new OTP if the user has a sign-in in progress.
 
     It only works if the person passed step 1 (correct password) in the last
     few minutes, so nobody can flood an arbitrary user's inbox. The answer is
     always the same so it doesn't reveal whether the email exists.
     """
-    generic = MessageOut(
-        message=(
-            "If a sign-in is in progress for that email, a new code was sent. "
-            f"Requests must be {settings.otp_resend_cooldown_seconds} seconds apart."
-        )
+    generic = _otp_sent(
+        "If a sign-in is in progress for that email, a new code was sent. "
+        f"Requests must be {settings.otp_resend_cooldown_seconds} seconds apart."
     )
     user = _get_user_by_email(db, data.email)
     if user is None or not otp_service.has_pending_otp(db, user):
