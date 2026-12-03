@@ -1,5 +1,7 @@
 # Sistema de Autenticación con OTP — FastAPI
 
+[![pruebas](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml)
+
 Autenticación en dos pasos: el usuario inicia sesión con correo y contraseña, recibe un **código OTP de 6 dígitos** por correo (válido 15 minutos) y, al verificarlo, obtiene un **token JWT** para las rutas protegidas.
 
 **Demo en vivo:** https://otp-auth-fastapi-production.up.railway.app
@@ -57,7 +59,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-29 pruebas: 14 unitarias y 15 de integración. Usan una base en memoria y no envían correos reales.
+29 pruebas: 14 unitarias y 15 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13.
 
 ## Endpoints
 
