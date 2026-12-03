@@ -4,6 +4,8 @@
 
 English · [Español](README.es.md)
 
+**[Live demo: otp.erickdonado.com](https://otp.erickdonado.com)** (it runs on Render's free plan: the first visit can take up to a minute while it wakes up, and accounts are cleared on each restart)
+
 A FastAPI backend for sign-in with two factors. The user enters an email and password, receives a **6-digit code by email** (valid for 15 minutes) and, once it's verified, gets a **JWT** for the protected routes. Tokens can be renewed and revoked, and sign-in never reveals which emails have an account.
 
 It comes with a web page that walks through the whole flow and shows every API request and response as it happens, so you can see what the backend does without opening Swagger.
