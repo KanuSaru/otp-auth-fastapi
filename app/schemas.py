@@ -1,7 +1,6 @@
-"""Esquemas Pydantic (validación de entrada y formato de salida).
+"""Pydantic schemas (input validation and output format).
 
-Cada esquema incluye ejemplos que aparecen en la documentación automática
-(``/docs``).
+Each schema includes examples that show up in the automatic docs (``/docs``).
 """
 
 import re
@@ -11,22 +10,22 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 def _validate_password_strength(value: str) -> str:
-    """Valida que la contraseña tenga letras y números y quepa en bcrypt.
+    """Checks that the password has letters and numbers and fits in bcrypt.
 
-    bcrypt solo usa los primeros 72 bytes de la contraseña, por eso se
-    rechazan contraseñas más largas en lugar de truncarlas en silencio.
+    bcrypt only uses the first 72 bytes of a password, so longer passwords
+    are rejected instead of being silently cut.
     """
     if len(value.encode("utf-8")) > 72:
-        raise ValueError("La contraseña no puede superar 72 bytes")
+        raise ValueError("The password can't be longer than 72 bytes")
     if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
-        raise ValueError("La contraseña debe contener al menos una letra y un número")
+        raise ValueError("The password must contain at least one letter and one number")
     return value
 
 
-# ---------- Entrada ----------
+# ---------- Input ----------
 
 class UserRegister(BaseModel):
-    """Datos para registrar un usuario."""
+    """Data to register a user."""
 
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=72)
@@ -34,64 +33,64 @@ class UserRegister(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "example": {"email": "erick@example.com", "password": "Segura123", "full_name": "Erick Donado"}
+            "example": {"email": "erick@example.com", "password": "Secure123", "full_name": "Erick Donado"}
         }
     )
 
     @field_validator("password")
     @classmethod
     def check_password(cls, value: str) -> str:
-        """Aplica las reglas de fortaleza de contraseña."""
+        """Applies the password strength rules."""
         return _validate_password_strength(value)
 
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
-        """Guarda el correo en minúsculas para evitar duplicados por mayúsculas."""
+        """Stores the email in lowercase so capitals can't create duplicates."""
         return value.lower()
 
     @field_validator("full_name")
     @classmethod
     def strip_name(cls, value: str) -> str:
-        """Elimina espacios sobrantes del nombre."""
+        """Removes extra spaces from the name."""
         value = value.strip()
         if len(value) < 2:
-            raise ValueError("El nombre es demasiado corto")
+            raise ValueError("The name is too short")
         return value
 
 
 class UserLogin(BaseModel):
-    """Credenciales de inicio de sesión (paso 1)."""
+    """Sign-in credentials (step 1)."""
 
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=72)
 
-    model_config = ConfigDict(json_schema_extra={"example": {"email": "erick@example.com", "password": "Segura123"}})
+    model_config = ConfigDict(json_schema_extra={"example": {"email": "erick@example.com", "password": "Secure123"}})
 
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
-        """Normaliza el correo a minúsculas."""
+        """Lowercases the email."""
         return value.lower()
 
 
 class OTPVerify(BaseModel):
-    """Código OTP recibido por correo (paso 2)."""
+    """The OTP code received by email (step 2)."""
 
     email: EmailStr
-    code: str = Field(..., pattern=r"^\d{6}$", description="Código de 6 dígitos")
+    code: str = Field(..., pattern=r"^\d{6}$", description="6-digit code")
 
     model_config = ConfigDict(json_schema_extra={"example": {"email": "erick@example.com", "code": "123456"}})
 
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
-        """Normaliza el correo a minúsculas."""
+        """Lowercases the email."""
         return value.lower()
 
 
 class OTPResend(BaseModel):
-    """Solicitud de reenvío de OTP."""
+    """Request to resend the OTP."""
 
     email: EmailStr
 
@@ -100,14 +99,14 @@ class OTPResend(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
-        """Normaliza el correo a minúsculas."""
+        """Lowercases the email."""
         return value.lower()
 
 
 class UserUpdate(BaseModel):
-    """Campos editables del perfil.
+    """Editable profile fields.
 
-    Para cambiar la contraseña hay que enviar también la contraseña actual.
+    Changing the password also requires the current password.
     """
 
     full_name: str | None = Field(None, min_length=2, max_length=120)
@@ -116,21 +115,21 @@ class UserUpdate(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "example": {"full_name": "Erick F. Donado", "current_password": "Segura123", "new_password": "NuevaClave456"}
+            "example": {"full_name": "Erick F. Donado", "current_password": "Secure123", "new_password": "NewPassword456"}
         }
     )
 
     @field_validator("new_password")
     @classmethod
     def check_new_password(cls, value: str | None) -> str | None:
-        """Aplica las mismas reglas de fortaleza que en el registro."""
+        """Applies the same strength rules as registration."""
         return _validate_password_strength(value) if value is not None else value
 
 
-# ---------- Salida ----------
+# ---------- Output ----------
 
 class UserOut(BaseModel):
-    """Datos públicos del usuario (nunca incluye el hash de la contraseña)."""
+    """The user's public data (never includes the password hash)."""
 
     id: int
     email: EmailStr
@@ -153,11 +152,11 @@ class UserOut(BaseModel):
 
 
 class TokenOut(BaseModel):
-    """Token JWT entregado tras verificar el OTP o refrescar."""
+    """JWT returned after verifying the OTP or refreshing."""
 
     access_token: str
     token_type: str = "bearer"
-    expires_in: int = Field(..., description="Segundos hasta que expira el token")
+    expires_in: int = Field(..., description="Seconds until the token expires")
 
     model_config = ConfigDict(
         json_schema_extra={"example": {"access_token": "eyJhbGciOi...", "token_type": "bearer", "expires_in": 1800}}
@@ -165,8 +164,8 @@ class TokenOut(BaseModel):
 
 
 class MessageOut(BaseModel):
-    """Respuesta genérica con un mensaje."""
+    """Generic response with a message."""
 
     message: str
 
-    model_config = ConfigDict(json_schema_extra={"example": {"message": "Operación exitosa"}})
+    model_config = ConfigDict(json_schema_extra={"example": {"message": "Done"}})

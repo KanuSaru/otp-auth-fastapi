@@ -1,9 +1,9 @@
-"""Endpoints de autenticación: registro, login con OTP, tokens y logout.
+"""Authentication endpoints: sign-up, OTP sign-in, tokens and logout.
 
-Flujo de inicio de sesión en dos pasos (2FA):
+Two-step sign-in (2FA):
 
-    POST /auth/login       (email + contraseña)  -> se envía OTP al correo
-    POST /auth/verify-otp  (email + código)      -> se entrega el JWT
+    POST /auth/login       (email + password)  -> an OTP is emailed
+    POST /auth/verify-otp  (email + code)      -> the JWT is returned
 """
 
 import logging
@@ -24,21 +24,21 @@ from app.services import email_service, otp_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/auth", tags=["Autenticación"])
+router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-INVALID_CREDENTIALS = "Credenciales inválidas"
-INVALID_OTP = "Código inválido o expirado"
+INVALID_CREDENTIALS = "Invalid credentials"
+INVALID_OTP = "Invalid or expired code"
 
 
-# ---------- Funciones auxiliares ----------
+# ---------- Helpers ----------
 
 def _get_user_by_email(db: Session, email: str) -> User | None:
-    """Busca un usuario por correo (ya normalizado a minúsculas)."""
+    """Finds a user by email (already lowercased)."""
     return db.scalars(select(User).where(User.email == email)).first()
 
 
 def _issue_token(db: Session, user: User) -> TokenOut:
-    """Crea un JWT y registra su sesión en ``login_sessions``."""
+    """Creates a JWT and records its session in ``login_sessions``."""
     token, expires_at = create_access_token(user.id)
     db.add(LoginSession(user_id=user.id, token=hash_token(token), expires_at=expires_at))
     db.commit()
@@ -46,10 +46,10 @@ def _issue_token(db: Session, user: User) -> TokenOut:
 
 
 def _send_new_otp(db: Session, user: User) -> None:
-    """Genera un OTP y lo envía por correo.
+    """Generates an OTP and emails it.
 
-    Si el correo falla, se borra el código recién creado (para que no cuente
-    para el tiempo de espera) y se responde 503.
+    If the email fails, the new code is deleted (so it doesn't count toward
+    the cooldown) and the answer is 503.
     """
     code = otp_service.create_otp(db, user)
     try:
@@ -63,7 +63,7 @@ def _send_new_otp(db: Session, user: User) -> None:
             db.commit()
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "No se pudo enviar el código de verificación. Intenta de nuevo en unos minutos.",
+            "The verification code couldn't be sent. Try again in a few minutes.",
         )
 
 
@@ -74,28 +74,28 @@ def _send_new_otp(db: Session, user: User) -> None:
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(rate_limit(5, 60))],
-    responses={409: {"description": "El correo ya está registrado"}, 422: {"description": "Datos inválidos"}},
+    responses={409: {"description": "The email is already registered"}, 422: {"description": "Invalid data"}},
 )
 def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
-    """Registra un usuario nuevo.
+    """Registers a new user.
 
-    El formato del correo se valida con ``EmailStr`` y la contraseña se guarda
-    con bcrypt. La propiedad del correo queda comprobada en el primer login,
-    porque sin acceso a la bandeja no se puede obtener el OTP.
+    The email's format is checked with ``EmailStr`` and the password is stored
+    with bcrypt. Ownership of the email is proven at the first sign-in, since
+    the OTP can't be obtained without access to the inbox.
     """
     if _get_user_by_email(db, data.email):
-        raise HTTPException(status.HTTP_409_CONFLICT, "El correo ya está registrado")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The email is already registered")
 
     user = User(email=data.email, password_hash=hash_password(data.password), full_name=data.full_name)
     db.add(user)
     try:
         db.commit()
     except IntegrityError:
-        # Dos registros simultáneos con el mismo correo: la restricción UNIQUE lo frena.
+        # Two simultaneous sign-ups with the same email: the UNIQUE constraint stops the second.
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "El correo ya está registrado")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The email is already registered")
     db.refresh(user)
-    logger.info("Usuario registrado id=%s", user.id)
+    logger.info("User registered id=%s", user.id)
     return user
 
 
@@ -104,16 +104,16 @@ def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
     response_model=MessageOut,
     dependencies=[Depends(rate_limit(5, 60))],
     responses={
-        401: {"description": "Credenciales inválidas"},
-        429: {"description": "Demasiados intentos o código solicitado hace muy poco"},
-        503: {"description": "No se pudo enviar el correo"},
+        401: {"description": "Invalid credentials"},
+        429: {"description": "Too many attempts, or a code was requested too recently"},
+        503: {"description": "The email couldn't be sent"},
     },
 )
 def login(data: UserLogin, db: Session = Depends(get_db)) -> MessageOut:
-    """Paso 1 del login: valida email y contraseña y envía un OTP al correo.
+    """Sign-in step 1: checks email and password and emails an OTP.
 
-    Si el correo no existe se responde exactamente igual que con contraseña
-    incorrecta (y tardando lo mismo), para no revelar qué correos existen.
+    An unknown email gets exactly the same answer as a wrong password (and
+    takes the same time), so it doesn't reveal which emails exist.
     """
     user = _get_user_by_email(db, data.email)
     password_ok = verify_password(data.password, user.password_hash if user else DUMMY_PASSWORD_HASH)
@@ -124,30 +124,30 @@ def login(data: UserLogin, db: Session = Depends(get_db)) -> MessageOut:
     if wait:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            f"Ya se envió un código. Espera {wait} segundos para pedir otro.",
+            f"A code was already sent. Wait {wait} seconds to ask for another.",
             headers={"Retry-After": str(wait)},
         )
 
     _send_new_otp(db, user)
-    return MessageOut(message=f"Código enviado al correo. Es válido por {settings.otp_expire_minutes} minutos.")
+    return MessageOut(message=f"Code sent by email. It's valid for {settings.otp_expire_minutes} minutes.")
 
 
 @router.post(
     "/verify-otp",
     response_model=TokenOut,
     dependencies=[Depends(rate_limit(5, 60))],
-    responses={401: {"description": "Código inválido o expirado"}, 429: {"description": "Demasiados intentos"}},
+    responses={401: {"description": "Invalid or expired code"}, 429: {"description": "Too many attempts"}},
 )
 def verify_otp(data: OTPVerify, db: Session = Depends(get_db)) -> TokenOut:
-    """Paso 2 del login: verifica el OTP y entrega un token JWT.
+    """Sign-in step 2: checks the OTP and returns a JWT.
 
-    El código es de un solo uso, vence a los 15 minutos y se anula tras 5
-    intentos fallidos.
+    The code works once, expires after 15 minutes and is cancelled after 5
+    failed attempts.
     """
     user = _get_user_by_email(db, data.email)
     if user is None or not otp_service.verify_otp(db, user, data.code):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, INVALID_OTP)
-    logger.info("Login completado user_id=%s", user.id)
+    logger.info("Sign-in completed user_id=%s", user.id)
     return _issue_token(db, user)
 
 
@@ -155,19 +155,19 @@ def verify_otp(data: OTPVerify, db: Session = Depends(get_db)) -> TokenOut:
     "/resend-otp",
     response_model=MessageOut,
     dependencies=[Depends(rate_limit(3, 60))],
-    responses={429: {"description": "Demasiadas solicitudes"}},
+    responses={429: {"description": "Too many requests"}},
 )
 def resend_otp(data: OTPResend, db: Session = Depends(get_db)) -> MessageOut:
-    """Reenvía un OTP nuevo si el usuario tiene un login pendiente.
+    """Sends a new OTP if the user has a sign-in in progress.
 
-    Solo funciona si la persona ya pasó el paso 1 (contraseña correcta) en los
-    últimos minutos; así nadie puede llenar de correos a un usuario cualquiera.
-    La respuesta es siempre la misma para no revelar si el correo existe.
+    It only works if the person passed step 1 (correct password) in the last
+    few minutes, so nobody can flood an arbitrary user's inbox. The answer is
+    always the same so it doesn't reveal whether the email exists.
     """
     generic = MessageOut(
         message=(
-            "Si hay un inicio de sesión pendiente para ese correo, se envió un código nuevo. "
-            f"Debes esperar {settings.otp_resend_cooldown_seconds} segundos entre solicitudes."
+            "If a sign-in is in progress for that email, a new code was sent. "
+            f"Requests must be {settings.otp_resend_cooldown_seconds} seconds apart."
         )
     )
     user = _get_user_by_email(db, data.email)
@@ -182,25 +182,25 @@ def resend_otp(data: OTPResend, db: Session = Depends(get_db)) -> MessageOut:
 @router.post(
     "/refresh",
     response_model=TokenOut,
-    responses={401: {"description": "Token inválido, expirado o revocado"}},
+    responses={401: {"description": "Invalid, expired or revoked token"}},
 )
 def refresh(session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)) -> TokenOut:
-    """Entrega un token nuevo y revoca el actual (requiere un token vigente).
+    """Returns a new token and revokes the current one (needs a valid token).
 
-    Revocar el token viejo evita que queden dos tokens válidos a la vez.
+    Revoking the old token means two valid tokens never exist at once.
     """
     session.revoked = True
     user = db.get(User, session.user_id)
-    return _issue_token(db, user)  # _issue_token hace commit de ambos cambios
+    return _issue_token(db, user)  # _issue_token commits both changes
 
 
 @router.post(
     "/logout",
     response_model=MessageOut,
-    responses={401: {"description": "Token inválido, expirado o revocado"}},
+    responses={401: {"description": "Invalid, expired or revoked token"}},
 )
 def logout(session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)) -> MessageOut:
-    """Cierra la sesión: el token queda revocado aunque su ``exp`` no haya llegado."""
+    """Signs out: the token is revoked even if its ``exp`` hasn't arrived."""
     session.revoked = True
     db.commit()
-    return MessageOut(message="Sesión cerrada correctamente")
+    return MessageOut(message="Signed out")

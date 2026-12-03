@@ -1,1 +1,1 @@
-"""Servicios de negocio: correo y OTP."""
+"""Business services: email and OTP."""

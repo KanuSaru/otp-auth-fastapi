@@ -1,4 +1,4 @@
-"""Utilidades de seguridad: hashing de contraseñas y tokens JWT."""
+"""Security helpers: password hashing and JWTs."""
 
 import hashlib
 import uuid
@@ -10,46 +10,45 @@ import jwt
 from app.config import settings
 
 
-# ---------- Contraseñas ----------
+# ---------- Passwords ----------
 
 def hash_password(password: str) -> str:
-    """Genera el hash bcrypt de una contraseña.
+    """Returns the bcrypt hash of a password.
 
-    bcrypt incluye una sal aleatoria en cada hash, por lo que dos usuarios con
-    la misma contraseña tendrán hashes distintos.
+    bcrypt adds a random salt to every hash, so two users with the same
+    password get different hashes.
     """
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=settings.bcrypt_rounds)).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    """Compara una contraseña con su hash bcrypt en tiempo constante."""
+    """Compares a password with its bcrypt hash in constant time."""
     try:
         return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
     except ValueError:
-        # Hash con formato inválido: se trata como contraseña incorrecta.
+        # A malformed hash counts as a wrong password.
         return False
 
 
-# Hash "falso" para gastar el mismo tiempo cuando el correo no existe. Así un
-# atacante no puede saber si un correo está registrado midiendo el tiempo de
-# respuesta del login.
+# A "dummy" hash to spend the same time when the email doesn't exist, so an
+# attacker can't tell whether an email is registered by timing the login.
 DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing-1")
 
 
 # ---------- JWT ----------
 
 def create_access_token(user_id: int) -> tuple[str, datetime]:
-    """Crea un JWT firmado para el usuario.
+    """Creates a signed JWT for the user.
 
-    Claims incluidos:
-        sub: id del usuario (como texto, según el estándar).
-        iat: momento de emisión.
-        exp: momento de expiración (lo valida PyJWT automáticamente).
-        jti: identificador único del token, hace que cada token sea distinto.
+    Claims:
+        sub: the user's id (as text, per the standard).
+        iat: when it was issued.
+        exp: when it expires (PyJWT checks it automatically).
+        jti: a unique token id, so every token is different.
         type: "access".
 
     Returns:
-        Tupla (token, fecha de expiración en UTC sin zona horaria).
+        A tuple (token, expiry in UTC without a time zone).
     """
     now = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=settings.access_token_expire_minutes)
@@ -65,23 +64,23 @@ def create_access_token(user_id: int) -> tuple[str, datetime]:
 
 
 def decode_access_token(token: str) -> dict:
-    """Valida firma y expiración de un JWT y devuelve su contenido.
+    """Checks a JWT's signature and expiry and returns its contents.
 
     Raises:
-        jwt.ExpiredSignatureError: si el token ya expiró.
-        jwt.InvalidTokenError: si la firma o el formato son inválidos.
+        jwt.ExpiredSignatureError: if the token has expired.
+        jwt.InvalidTokenError: if the signature or format is invalid.
     """
     payload = jwt.decode(
         token,
         settings.secret_key,
-        algorithms=[settings.jwt_algorithm],  # lista fija: evita el ataque "alg=none"
+        algorithms=[settings.jwt_algorithm],  # a fixed list: prevents the "alg=none" attack
         options={"require": ["exp", "sub", "jti"]},
     )
     if payload.get("type") != "access":
-        raise jwt.InvalidTokenError("Tipo de token inválido")
+        raise jwt.InvalidTokenError("Invalid token type")
     return payload
 
 
 def hash_token(token: str) -> str:
-    """SHA-256 del token, que es lo que se guarda en ``login_sessions``."""
+    """The token's SHA-256, which is what ``login_sessions`` stores."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

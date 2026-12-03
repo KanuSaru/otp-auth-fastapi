@@ -1,10 +1,10 @@
-"""Generación y validación de códigos OTP.
+"""OTP code generation and checking.
 
-Flujo:
-1. ``create_otp`` invalida los códigos anteriores del usuario, genera uno
-   nuevo de 6 dígitos con PyOTP y guarda su HMAC con fecha de expiración.
-2. ``verify_otp`` busca el código vigente, controla expiración e intentos y
-   lo marca como usado si coincide (un OTP solo sirve una vez).
+Flow:
+1. ``create_otp`` invalidates the user's earlier codes, generates a new
+   6-digit one with PyOTP and stores its HMAC with an expiry time.
+2. ``verify_otp`` finds the current code, checks expiry and attempts, and
+   marks it used if it matches (an OTP works only once).
 """
 
 import hashlib
@@ -24,28 +24,28 @@ OTP_DIGITS = 6
 
 
 def generate_otp_code() -> str:
-    """Genera un código numérico de 6 dígitos con PyOTP.
+    """Generates a 6-digit numeric code with PyOTP.
 
-    Se crea un secreto aleatorio nuevo (``random_base32`` usa el módulo
-    ``secrets``, criptográficamente seguro) y se toma el valor TOTP actual.
-    La expiración real NO depende de la ventana TOTP sino de ``expires_at``
-    en la base de datos, que se controla en ``verify_otp``.
+    A new random secret is created (``random_base32`` uses the cryptographically
+    secure ``secrets`` module) and its current TOTP value is taken. The real
+    expiry does NOT depend on the TOTP window but on ``expires_at`` in the
+    database, which ``verify_otp`` checks.
     """
     secret = pyotp.random_base32()
     return pyotp.TOTP(secret, digits=OTP_DIGITS).now()
 
 
 def hash_otp(code: str) -> str:
-    """Calcula el HMAC-SHA256 del código usando SECRET_KEY como llave.
+    """Computes the code's HMAC-SHA256 with SECRET_KEY as the key.
 
-    Con HMAC (y no un SHA-256 simple) no basta con robar la base de datos para
-    probar los 1.000.000 de códigos posibles: también se necesita la llave.
+    With HMAC (rather than a plain SHA-256), stealing the database isn't
+    enough to try all 1,000,000 possible codes: the key is needed too.
     """
     return hmac.new(settings.secret_key.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
 def _active_otp(db: Session, user: User) -> OTPCode | None:
-    """Devuelve el OTP más reciente sin usar del usuario (o None)."""
+    """Returns the user's most recent unused OTP (or None)."""
     stmt = (
         select(OTPCode)
         .where(OTPCode.user_id == user.id, OTPCode.used.is_(False))
@@ -56,9 +56,9 @@ def _active_otp(db: Session, user: User) -> OTPCode | None:
 
 
 def seconds_until_new_otp_allowed(db: Session, user: User) -> int:
-    """Segundos que faltan para poder generar otro OTP (0 si ya se puede).
+    """Seconds left before another OTP can be generated (0 if it can now).
 
-    Evita que alguien bombardee el correo de un usuario con códigos.
+    Stops anyone from flooding a user's inbox with codes.
     """
     last = db.scalars(
         select(OTPCode).where(OTPCode.user_id == user.id).order_by(OTPCode.created_at.desc()).limit(1)
@@ -70,18 +70,18 @@ def seconds_until_new_otp_allowed(db: Session, user: User) -> int:
 
 
 def has_pending_otp(db: Session, user: User) -> bool:
-    """Indica si el usuario tiene un OTP vigente, es decir, un login a medio camino."""
+    """Whether the user has a valid OTP, i.e. a sign-in halfway through."""
     otp = _active_otp(db, user)
     return otp is not None and otp.expires_at > utcnow()
 
 
 def create_otp(db: Session, user: User) -> str:
-    """Crea un OTP nuevo para el usuario y devuelve el código en texto plano.
+    """Creates a new OTP for the user and returns the plain code.
 
-    El texto plano solo existe en memoria para enviarlo por correo; en la base
-    de datos queda únicamente su HMAC.
+    The plain code only exists in memory to be emailed; the database keeps
+    only its HMAC.
     """
-    # Invalida cualquier código anterior: solo el último enviado es válido.
+    # Invalidate any earlier code: only the latest one sent is valid.
     db.execute(
         update(OTPCode).where(OTPCode.user_id == user.id, OTPCode.used.is_(False)).values(used=True)
     )
@@ -100,11 +100,11 @@ def create_otp(db: Session, user: User) -> str:
 
 
 def verify_otp(db: Session, user: User, code: str) -> bool:
-    """Verifica el código OTP de un usuario.
+    """Checks a user's OTP code.
 
-    Devuelve False (sin decir por qué) si no hay código vigente, si expiró,
-    si se agotaron los intentos o si no coincide. Dar un único mensaje
-    genérico no le da pistas a un atacante.
+    Returns False (without saying why) if there's no valid code, it expired,
+    the attempts ran out or it doesn't match. A single generic answer gives
+    an attacker no hints.
     """
     otp = _active_otp(db, user)
     if otp is None:
@@ -115,16 +115,16 @@ def verify_otp(db: Session, user: User, code: str) -> bool:
         db.commit()
         return False
 
-    # compare_digest compara en tiempo constante (evita ataques de tiempo).
+    # compare_digest compares in constant time (prevents timing attacks).
     if not hmac.compare_digest(otp.code, hash_otp(code)):
         otp.attempts += 1
         if otp.attempts >= settings.otp_max_attempts:
-            otp.used = True  # demasiados intentos: el código queda anulado
+            otp.used = True  # too many attempts: the code is cancelled
         db.commit()
         return False
 
-    # Marcado atómico como usado: si dos peticiones llegan a la vez con el
-    # mismo código, solo una logra cambiar used de False a True.
+    # Atomic mark-as-used: if two requests arrive at once with the same code,
+    # only one manages to change used from False to True.
     result = db.execute(
         update(OTPCode).where(OTPCode.id == otp.id, OTPCode.used.is_(False)).values(used=True)
     )

@@ -1,11 +1,11 @@
-"""Modelos SQLAlchemy: users, otp_codes y login_sessions.
+"""SQLAlchemy models: users, otp_codes and login_sessions.
 
-Los campos coinciden con la sección 3.1 del enunciado. Se agregan dos
-columnas extra justificadas por seguridad:
+The fields match section 3.1 of the assignment, plus two extra columns
+added for security:
 
-* ``otp_codes.attempts``: cuenta intentos fallidos para frenar fuerza bruta.
-* ``login_sessions.revoked``: marca la sesión como cerrada sin borrar el
-  registro histórico.
+* ``otp_codes.attempts``: counts failed attempts to stop brute force.
+* ``login_sessions.revoked``: marks a session as closed without deleting
+  its record.
 """
 
 from datetime import datetime
@@ -17,7 +17,7 @@ from app.database import Base, utcnow
 
 
 class User(Base):
-    """Usuario registrado en el sistema."""
+    """A registered user."""
 
     __tablename__ = "users"
 
@@ -33,10 +33,10 @@ class User(Base):
 
 
 class OTPCode(Base):
-    """Código OTP generado para un usuario.
+    """An OTP code generated for a user.
 
-    ``code`` guarda un HMAC-SHA256 del código, nunca el código en texto plano:
-    si alguien roba la base de datos no puede leer los OTP vigentes.
+    ``code`` stores an HMAC-SHA256 of the code, never the code itself, so
+    someone who steals the database can't read the codes still in use.
     """
 
     __tablename__ = "otp_codes"
@@ -53,10 +53,10 @@ class OTPCode(Base):
 
 
 class LoginSession(Base):
-    """Sesión activa asociada a un token JWT.
+    """An active session tied to a JWT.
 
-    ``token`` guarda el SHA-256 del JWT (no el JWT completo). Para validar una
-    petición se calcula el hash del token recibido y se busca aquí.
+    ``token`` stores the JWT's SHA-256 (not the JWT itself). To validate a
+    request, the received token is hashed and looked up here.
     """
 
     __tablename__ = "login_sessions"

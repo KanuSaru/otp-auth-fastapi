@@ -1,11 +1,11 @@
-"""Rate limiting en memoria con ventana deslizante.
+"""In-memory rate limiting with a sliding window.
 
-Cada combinación (ruta, IP) guarda las marcas de tiempo de sus últimas
-peticiones. Si dentro de la ventana hay ``limit`` o más, se responde 429.
+Each (route, IP) pair keeps the timestamps of its latest requests. If the
+window holds ``limit`` or more, the answer is 429.
 
-Limitación conocida: el contador vive en la memoria del proceso. Con un
-solo worker de Uvicorn (como en este despliegue) es suficiente; con varios
-workers o servidores habría que usar Redis.
+Known limitation: the counter lives in the process's memory. With a single
+Uvicorn worker (as deployed) that's enough; with several workers or servers
+it would need Redis.
 """
 
 import threading
@@ -18,23 +18,23 @@ from app.config import settings
 
 
 class RateLimiter:
-    """Contador de peticiones por clave con ventana deslizante."""
+    """Per-key request counter with a sliding window."""
 
     def __init__(self) -> None:
-        """Crea el diccionario de marcas de tiempo y el candado entre hilos."""
+        """Creates the timestamp dictionary and the cross-thread lock."""
         self._hits: dict[str, deque[float]] = defaultdict(deque)
-        self._lock = threading.Lock()  # FastAPI atiende rutas síncronas en varios hilos
+        self._lock = threading.Lock()  # FastAPI runs sync routes on several threads
 
     def hit(self, key: str, limit: int, window_seconds: int) -> int:
-        """Registra una petición.
+        """Records a request.
 
         Returns:
-            0 si se permite, o los segundos que faltan para poder reintentar.
+            0 if allowed, or the seconds left before a retry is allowed.
         """
         now = time.monotonic()
         with self._lock:
             hits = self._hits[key]
-            # Descarta las peticiones que ya salieron de la ventana.
+            # Drop the requests that have left the window.
             while hits and hits[0] <= now - window_seconds:
                 hits.popleft()
             if len(hits) >= limit:
@@ -43,7 +43,7 @@ class RateLimiter:
             return 0
 
     def reset(self) -> None:
-        """Borra todos los contadores (se usa en los tests)."""
+        """Clears every counter (used in the tests)."""
         with self._lock:
             self._hits.clear()
 
@@ -52,21 +52,21 @@ limiter = RateLimiter()
 
 
 def _client_ip(request: Request) -> str:
-    """IP del cliente. Detrás del proxy de Railway, Uvicorn la toma de
-    X-Forwarded-For gracias a ``--proxy-headers``."""
+    """The client's IP. Behind a proxy such as Railway's, Uvicorn reads it from
+    X-Forwarded-For thanks to ``--proxy-headers``."""
     return request.client.host if request.client else "unknown"
 
 
 def rate_limit(limit: int, window_seconds: int):
-    """Crea una dependencia de FastAPI que limita peticiones por IP y ruta.
+    """Creates a FastAPI dependency that limits requests per IP and route.
 
-    Uso::
+    Usage::
 
         @router.post("/login", dependencies=[Depends(rate_limit(5, 60))])
     """
 
     def dependency(request: Request) -> None:
-        """Cuenta la petición y responde 429 si se superó el límite."""
+        """Counts the request and answers 429 if over the limit."""
         if not settings.rate_limit_enabled:
             return
         key = f"{request.url.path}:{_client_ip(request)}"
@@ -74,7 +74,7 @@ def rate_limit(limit: int, window_seconds: int):
         if retry_after:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Demasiadas solicitudes. Intenta de nuevo más tarde.",
+                detail="Too many requests. Try again later.",
                 headers={"Retry-After": str(retry_after)},
             )
 

@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Acceso con código</title>
+<title>Sign in with a code</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --sage: #EEF3F1;      /* fondo */
-    --paper: #FFFFFF;     /* superficies */
-    --ink: #13261F;       /* texto */
-    --muted: #5B6F67;     /* texto secundario */
-    --line: #D3DFDA;      /* bordes */
-    --pine: #1F6F5C;      /* acción principal */
+    --sage: #EEF3F1;      /* background */
+    --paper: #FFFFFF;     /* surfaces */
+    --ink: #13261F;       /* text */
+    --muted: #5B6F67;     /* secondary text */
+    --line: #D3DFDA;      /* borders */
+    --pine: #1F6F5C;      /* main action */
     --pine-dark: #155445;
-    --brass: #E3B23C;     /* acento del código */
+    --brass: #E3B23C;     /* code accent */
     --brass-soft: #FBF1D8;
     --error: #B4372F;
     --error-soft: #FBE9E7;
@@ -46,7 +46,7 @@
   .brand h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
   .brand p { margin: 0; color: var(--muted); }
 
-  /* ---------- Panel principal ---------- */
+  /* ---------- Main panel ---------- */
   .card {
     background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
     padding: clamp(20px, 4vw, 36px);
@@ -107,7 +107,7 @@
   .notice.ok { background: var(--ok-soft); color: var(--pine-dark); }
   .notice:empty { display: none; }
 
-  /* ---------- Código OTP: el elemento protagonista ---------- */
+  /* ---------- OTP code: the centerpiece ---------- */
   .otp { display: flex; gap: clamp(6px, 1.6vw, 12px); margin: 8px 0 4px; }
   .otp input {
     width: clamp(44px, 11vw, 64px); height: clamp(58px, 14vw, 80px);
@@ -128,7 +128,7 @@
   .otp-meta { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 12px 0 22px; }
   .otp-meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-  /* ---------- Sesión ---------- */
+  /* ---------- Session ---------- */
   .profile { display: grid; gap: 4px; margin-bottom: 24px; }
   .profile .name { font-size: 24px; font-weight: 700; }
   .profile .email { color: var(--muted); }
@@ -145,7 +145,7 @@
     font: 13px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all;
   }
 
-  /* ---------- Registro de peticiones ---------- */
+  /* ---------- Request log ---------- */
   aside.log { position: sticky; top: 16px; background: var(--ink); color: #DCEBE5; border-radius: 18px; padding: 20px; }
   @media (max-width: 860px) { aside.log { position: static; } }
   .log-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -177,132 +177,132 @@
 <body>
 <div class="page">
   <header class="brand">
-    <h1>Acceso con código</h1>
-    <p>Contraseña y un código de 6 dígitos que llega a tu correo.</p>
+    <h1>Sign in with a code</h1>
+    <p>Your password plus a 6-digit code sent to your email.</p>
   </header>
 
   <main class="card">
-    <ol class="steps" aria-label="Progreso">
-      <li data-n="1" id="step-1" aria-current="step"><span>Tus datos</span></li>
-      <li data-n="2" id="step-2"><span>Código</span></li>
-      <li data-n="3" id="step-3"><span>Sesión</span></li>
+    <ol class="steps" aria-label="Progress">
+      <li data-n="1" id="step-1" aria-current="step"><span>Your details</span></li>
+      <li data-n="2" id="step-2"><span>Code</span></li>
+      <li data-n="3" id="step-3"><span>Session</span></li>
     </ol>
 
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
-    <!-- Paso 1: crear cuenta / iniciar sesión -->
+    <!-- Step 1: create an account / sign in -->
     <section id="view-auth">
-      <div class="tabs" role="tablist" aria-label="Elige una opción">
-        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form-login">Iniciar sesión</button>
-        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register">Crear cuenta</button>
+      <div class="tabs" role="tablist" aria-label="Choose an option">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form-login">Sign in</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register">Create account</button>
       </div>
 
       <form id="form-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
-        <label>Correo
+        <label>Email
           <input type="email" name="email" autocomplete="email" required>
         </label>
-        <label>Contraseña
+        <label>Password
           <input type="password" name="password" autocomplete="current-password" required>
         </label>
-        <div class="row"><button class="btn" type="submit">Enviarme el código</button></div>
+        <div class="row"><button class="btn" type="submit">Send me the code</button></div>
       </form>
 
       <form id="form-register" role="tabpanel" aria-labelledby="tab-register" novalidate hidden>
-        <label>Nombre completo
+        <label>Full name
           <input type="text" name="full_name" autocomplete="name" required minlength="2">
         </label>
-        <label>Correo
+        <label>Email
           <input type="email" name="email" autocomplete="email" required>
         </label>
-        <label>Contraseña
-          <span class="hint">Mínimo 8 caracteres, con letras y números.</span>
+        <label>Password
+          <span class="hint">At least 8 characters, with letters and numbers.</span>
           <input type="password" name="password" autocomplete="new-password" required minlength="8">
         </label>
-        <div class="row"><button class="btn" type="submit">Crear cuenta</button></div>
+        <div class="row"><button class="btn" type="submit">Create account</button></div>
       </form>
     </section>
 
-    <!-- Paso 2: código -->
+    <!-- Step 2: code -->
     <section id="view-code" hidden>
-      <h2>Escribe el código</h2>
-      <p class="lead">Lo enviamos a <strong id="code-email"></strong>. Si no aparece en la bandeja de entrada, revisa spam o promociones.</p>
+      <h2>Enter the code</h2>
+      <p class="lead">We sent it to <strong id="code-email"></strong>. If it isn't in your inbox, check spam or promotions.</p>
       <form id="form-code" novalidate>
-        <div class="otp" id="otp" role="group" aria-label="Código de 6 dígitos"></div>
+        <div class="otp" id="otp" role="group" aria-label="6-digit code"></div>
         <div class="otp-meta">
-          <span>Vence en <strong id="otp-expiry">15:00</strong></span>
-          <span><button type="button" class="linkbtn" id="btn-resend" disabled>Reenviar código</button> <span id="resend-wait"></span></span>
+          <span>Expires in <strong id="otp-expiry">15:00</strong></span>
+          <span><button type="button" class="linkbtn" id="btn-resend" disabled>Resend code</button> <span id="resend-wait"></span></span>
         </div>
         <div class="row">
-          <button class="btn" type="submit" id="btn-verify">Verificar código</button>
-          <button class="btn ghost" type="button" id="btn-back">Usar otro correo</button>
+          <button class="btn" type="submit" id="btn-verify">Verify code</button>
+          <button class="btn ghost" type="button" id="btn-back">Use another email</button>
         </div>
       </form>
     </section>
 
-    <!-- Paso 3: sesión -->
+    <!-- Step 3: session -->
     <section id="view-session" hidden>
       <div class="profile">
         <span class="name" id="p-name"></span>
         <span class="email" id="p-email"></span>
       </div>
       <dl class="facts">
-        <div><dt>Token vence en</dt><dd id="token-left">--:--</dd></div>
-        <div><dt>Cuenta creada</dt><dd id="p-created"></dd></div>
-        <div><dt>Usuario n.º</dt><dd id="p-id"></dd></div>
+        <div><dt>Token expires in</dt><dd id="token-left">--:--</dd></div>
+        <div><dt>Account created</dt><dd id="p-created"></dd></div>
+        <div><dt>User no.</dt><dd id="p-id"></dd></div>
       </dl>
 
       <details>
-        <summary>Cambiar nombre</summary>
+        <summary>Change name</summary>
         <form id="form-name" novalidate>
-          <label>Nombre completo
+          <label>Full name
             <input type="text" name="full_name" autocomplete="name" required minlength="2">
           </label>
-          <div class="row"><button class="btn" type="submit">Guardar nombre</button></div>
+          <div class="row"><button class="btn" type="submit">Save name</button></div>
         </form>
       </details>
       <details>
-        <summary>Cambiar contraseña</summary>
+        <summary>Change password</summary>
         <form id="form-password" novalidate>
-          <label>Contraseña actual
+          <label>Current password
             <input type="password" name="current_password" autocomplete="current-password" required>
           </label>
-          <label>Contraseña nueva
-            <span class="hint">Mínimo 8 caracteres, con letras y números. Se cerrarán tus otras sesiones.</span>
+          <label>New password
+            <span class="hint">At least 8 characters, with letters and numbers. Your other sessions will be closed.</span>
             <input type="password" name="new_password" autocomplete="new-password" required minlength="8">
           </label>
-          <div class="row"><button class="btn" type="submit">Guardar contraseña</button></div>
+          <div class="row"><button class="btn" type="submit">Save password</button></div>
         </form>
       </details>
       <details>
-        <summary>Ver contenido del token</summary>
-        <p class="hint" style="margin:12px 0 0">Datos que viajan dentro del JWT. Están firmados con la clave del servidor, así que no se pueden alterar.</p>
+        <summary>See what's inside the token</summary>
+        <p class="hint" style="margin:12px 0 0">The data carried inside the JWT. It's signed with the server's key, so it can't be altered.</p>
         <pre class="token" id="token-payload"></pre>
       </details>
 
       <div class="row">
-        <button class="btn ghost" type="button" id="btn-refresh">Renovar token</button>
-        <button class="btn danger" type="button" id="btn-logout">Cerrar sesión</button>
+        <button class="btn ghost" type="button" id="btn-refresh">Renew token</button>
+        <button class="btn danger" type="button" id="btn-logout">Sign out</button>
       </div>
     </section>
   </main>
 
   <aside class="log" aria-labelledby="log-title">
     <div class="log-head">
-      <h3 id="log-title">Peticiones a la API</h3>
-      <button type="button" class="linkbtn" id="btn-clear-log">Limpiar</button>
+      <h3 id="log-title">API requests</h3>
+      <button type="button" class="linkbtn" id="btn-clear-log">Clear</button>
     </div>
-    <p>Cada acción de la página y la respuesta del servidor.</p>
-    <ol id="log"><li class="empty">Todavía no hay peticiones.</li></ol>
+    <p>Every action on the page and the server's response.</p>
+    <ol id="log"><li class="empty">No requests yet.</li></ol>
   </aside>
 
-  <footer>¿Prefieres probar los endpoints a mano? <a href="/docs">Abre la documentación interactiva</a>.</footer>
+  <footer>Rather try the endpoints by hand? <a href="/docs">Open the interactive docs</a>.</footer>
 </div>
 
 <script>
 (() => {
   "use strict";
 
-  // ---------- Estado ----------
+  // ---------- State ----------
   const TOKEN_KEY = "otp_auth_token";
   const state = { email: "", token: null, otpExpiresAt: 0, resendAt: 0, tokenExp: 0, timer: null };
 
@@ -313,7 +313,7 @@
     clear() { try { sessionStorage.removeItem(TOKEN_KEY); } catch {} },
   };
 
-  // ---------- Mensajes ----------
+  // ---------- Messages ----------
   function notify(text, kind = "ok") {
     const el = $("#notice");
     el.className = "notice " + kind;
@@ -321,8 +321,8 @@
   }
 
   const FIELD_NAMES = {
-    email: "Correo", password: "Contraseña", full_name: "Nombre",
-    code: "Código", current_password: "Contraseña actual", new_password: "Contraseña nueva",
+    email: "Email", password: "Password", full_name: "Name",
+    code: "Code", current_password: "Current password", new_password: "New password",
   };
 
   function errorText(data, status) {
@@ -334,25 +334,25 @@
       }).join(". ");
     }
     if (data && typeof data.detail === "string") return data.detail;
-    if (status === 0) return "No hay conexión con el servidor.";
-    return `El servidor respondió ${status}.`;
+    if (status === 0) return "Can't reach the server.";
+    return `The server answered ${status}.`;
   }
 
-  // ---------- Registro de peticiones ----------
+  // ---------- Request log ----------
   function logRequest(method, path, status, message) {
     const list = $("#log");
     list.querySelector(".empty")?.remove();
     const li = document.createElement("li");
     li.className = status >= 500 || status === 0 ? "s5" : status >= 400 ? "s4" : "s2";
-    const time = new Date().toLocaleTimeString("es-CO", { hour12: false });
+    const time = new Date().toLocaleTimeString("en-US", { hour12: false });
     li.innerHTML = `<div class="req"></div><div><span class="code"></span> <span class="msg"></span></div>`;
     li.querySelector(".req").textContent = `${time}  ${method} ${path}`;
-    li.querySelector(".code").textContent = status === 0 ? "sin respuesta" : status;
+    li.querySelector(".code").textContent = status === 0 ? "no response" : status;
     li.querySelector(".msg").textContent = message || "";
     list.prepend(li);
   }
 
-  // ---------- Cliente de la API ----------
+  // ---------- API client ----------
   async function api(method, path, body, withAuth = false) {
     const headers = { Accept: "application/json" };
     if (body) headers["Content-Type"] = "application/json";
@@ -361,7 +361,7 @@
     try {
       res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     } catch {
-      logRequest(method, path, 0, "No se pudo conectar");
+      logRequest(method, path, 0, "Couldn't connect");
       return { ok: false, status: 0, data: null, headers: new Headers() };
     }
     try { data = await res.json(); } catch {}
@@ -372,13 +372,13 @@
 
   function busy(button, on) {
     if (!button) return;
-    if (on) { button.dataset.label = button.textContent; button.textContent = "Un momento…"; button.disabled = true; }
+    if (on) { button.dataset.label = button.textContent; button.textContent = "One moment…"; button.disabled = true; }
     else { button.textContent = button.dataset.label || button.textContent; button.disabled = false; }
   }
 
   const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
-  // ---------- Navegación entre pasos ----------
+  // ---------- Moving between steps ----------
   function showStep(n) {
     $("#view-auth").hidden = n !== 1;
     $("#view-code").hidden = n !== 2;
@@ -400,7 +400,7 @@
   $("#tab-login").addEventListener("click", () => { selectTab("login"); notify(""); });
   $("#tab-register").addEventListener("click", () => { selectTab("register"); notify(""); });
 
-  // ---------- Paso 1: registro ----------
+  // ---------- Step 1: sign-up ----------
   $("#form-register").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const btn = ev.submitter;
@@ -413,10 +413,10 @@
     selectTab("login");
     $("#form-login").email.value = data.email;
     $("#form-login").password.focus();
-    notify("Cuenta creada. Ahora inicia sesión con tu contraseña.");
+    notify("Account created. Now sign in with your password.");
   });
 
-  // ---------- Paso 1: login ----------
+  // ---------- Step 1: sign-in ----------
   $("#form-login").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const btn = ev.submitter;
@@ -428,10 +428,10 @@
     ev.target.password.value = "";
     state.email = data.email.trim().toLowerCase();
     startCodeStep();
-    notify(r.data?.message || "Código enviado.");
+    notify(r.data?.message || "Code sent.");
   });
 
-  // ---------- Paso 2: código ----------
+  // ---------- Step 2: code ----------
   const otpBox = $("#otp");
   for (let i = 0; i < 6; i++) {
     const input = document.createElement("input");
@@ -439,7 +439,7 @@
     input.inputMode = "numeric";
     input.maxLength = 1;
     input.autocomplete = i === 0 ? "one-time-code" : "off";
-    input.setAttribute("aria-label", `Dígito ${i + 1}`);
+    input.setAttribute("aria-label", `Digit ${i + 1}`);
     input.style.setProperty("--i", i);
     otpBox.append(input);
   }
@@ -487,7 +487,7 @@
   $("#form-code").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const code = codeValue();
-    if (!/^\d{6}$/.test(code)) { otpBox.classList.add("invalid"); return notify("Escribe los 6 dígitos del código.", "error"); }
+    if (!/^\d{6}$/.test(code)) { otpBox.classList.add("invalid"); return notify("Enter all 6 digits of the code.", "error"); }
     const btn = $("#btn-verify");
     busy(btn, true);
     const r = await api("POST", "/auth/verify-otp", { email: state.email, code });
@@ -496,12 +496,12 @@
       otpBox.classList.add("invalid");
       cells.forEach((c) => (c.value = ""));
       cells[0].focus();
-      return notify(errorText(r.data, r.status) + ". Tras 5 intentos fallidos el código se anula.", "error");
+      return notify(errorText(r.data, r.status).replace(/\.$/, "") + ". After 5 failed attempts the code is cancelled.", "error");
     }
     otpBox.classList.add("unlocked");
     setToken(r.data.access_token);
     const wait = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
-    setTimeout(() => loadProfile("Código correcto. Sesión iniciada."), wait);
+    setTimeout(() => loadProfile("Code accepted. You're signed in."), wait);
   });
 
   $("#btn-resend").addEventListener("click", async () => {
@@ -513,12 +513,12 @@
     state.resendAt = Date.now() + 60 * 1000;
     resetCells();
     cells[0].focus();
-    notify("Si tu inicio de sesión sigue pendiente, te enviamos un código nuevo. El anterior ya no sirve.");
+    notify("If your sign-in is still in progress, we sent you a new code. The previous one no longer works.");
   });
 
   $("#btn-back").addEventListener("click", () => { notify(""); showStep(1); selectTab("login"); });
 
-  // ---------- Paso 3: sesión ----------
+  // ---------- Step 3: session ----------
   function decodeJwt(token) {
     try {
       const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -533,8 +533,8 @@
     const payload = decodeJwt(token) || {};
     state.tokenExp = (payload.exp || 0) * 1000;
     const pretty = { ...payload };
-    if (payload.iat) pretty.iat = `${payload.iat}  (${new Date(payload.iat * 1000).toLocaleString("es-CO")})`;
-    if (payload.exp) pretty.exp = `${payload.exp}  (${new Date(payload.exp * 1000).toLocaleString("es-CO")})`;
+    if (payload.iat) pretty.iat = `${payload.iat}  (${new Date(payload.iat * 1000).toLocaleString("en-US")})`;
+    if (payload.exp) pretty.exp = `${payload.exp}  (${new Date(payload.exp * 1000).toLocaleString("en-US")})`;
     $("#token-payload").textContent = JSON.stringify(pretty, null, 2);
   }
 
@@ -549,13 +549,13 @@
 
   async function loadProfile(message) {
     const r = await api("GET", "/users/profile", null, true);
-    if (r.status === 401) return clearSession("Tu sesión ya no es válida. Inicia sesión de nuevo.", "error");
+    if (r.status === 401) return clearSession("Your session is no longer valid. Sign in again.", "error");
     if (!r.ok) return notify(errorText(r.data, r.status), "error");
     const u = r.data;
     $("#p-name").textContent = u.full_name;
     $("#p-email").textContent = u.email;
     $("#p-id").textContent = u.id;
-    $("#p-created").textContent = new Date(u.created_at + "Z").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+    $("#p-created").textContent = new Date(u.created_at + "Z").toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
     $("#form-name").full_name.value = u.full_name;
     showStep(3);
     if (message) notify(message);
@@ -564,7 +564,7 @@
 
   async function protectedCall(method, path, body) {
     const r = await api(method, path, body, true);
-    if (r.status === 401) { clearSession("Tu sesión ya no es válida. Inicia sesión de nuevo.", "error"); return null; }
+    if (r.status === 401) { clearSession("Your session is no longer valid. Sign in again.", "error"); return null; }
     return r;
   }
 
@@ -578,7 +578,7 @@
     if (!r.ok) return notify(errorText(r.data, r.status), "error");
     $("#p-name").textContent = r.data.full_name;
     ev.target.closest("details").open = false;
-    notify("Nombre guardado.");
+    notify("Name saved.");
   });
 
   $("#form-password").addEventListener("submit", async (ev) => {
@@ -591,7 +591,7 @@
     if (!r.ok) return notify(errorText(r.data, r.status), "error");
     ev.target.reset();
     ev.target.closest("details").open = false;
-    notify("Contraseña guardada. Tus otras sesiones se cerraron.");
+    notify("Password saved. Your other sessions were closed.");
   });
 
   $("#btn-refresh").addEventListener("click", async (ev) => {
@@ -602,7 +602,7 @@
     if (!r.ok) return notify(errorText(r.data, r.status), "error");
     setToken(r.data.access_token);
     tick();
-    notify("Token renovado. El anterior quedó revocado.");
+    notify("Token renewed. The previous one was revoked.");
   });
 
   $("#btn-logout").addEventListener("click", async (ev) => {
@@ -610,14 +610,14 @@
     const r = await protectedCall("POST", "/auth/logout");
     busy($("#btn-logout"), false);
     if (!r) return;
-    clearSession(r.ok ? "Sesión cerrada. Ese token ya no sirve." : errorText(r.data, r.status), r.ok ? "ok" : "error");
+    clearSession(r.ok ? "Signed out. That token no longer works." : errorText(r.data, r.status), r.ok ? "ok" : "error");
   });
 
   $("#btn-clear-log").addEventListener("click", () => {
-    $("#log").innerHTML = '<li class="empty">Todavía no hay peticiones.</li>';
+    $("#log").innerHTML = '<li class="empty">No requests yet.</li>';
   });
 
-  // ---------- Relojes ----------
+  // ---------- Clocks ----------
   const mmss = (ms) => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -628,19 +628,19 @@
     const now = Date.now();
     if (!$("#view-code").hidden) {
       const left = state.otpExpiresAt - now;
-      $("#otp-expiry").textContent = left > 0 ? mmss(left) : "vencido";
+      $("#otp-expiry").textContent = left > 0 ? mmss(left) : "expired";
       const wait = state.resendAt - now;
       $("#btn-resend").disabled = wait > 0;
-      $("#resend-wait").textContent = wait > 0 ? `en ${Math.ceil(wait / 1000)} s` : "";
+      $("#resend-wait").textContent = wait > 0 ? `in ${Math.ceil(wait / 1000)} s` : "";
     }
     if (!$("#view-session").hidden && state.tokenExp) {
       const left = state.tokenExp - now;
-      $("#token-left").textContent = left > 0 ? mmss(left) : "vencido";
+      $("#token-left").textContent = left > 0 ? mmss(left) : "expired";
     }
     state.timer = setTimeout(tick, 1000);
   }
 
-  // ---------- Inicio: recupera la sesión si la pestaña se recargó ----------
+  // ---------- Start: restore the session if the tab was reloaded ----------
   const saved = store.get();
   if (saved && decodeJwt(saved)?.exp * 1000 > Date.now()) {
     setToken(saved);

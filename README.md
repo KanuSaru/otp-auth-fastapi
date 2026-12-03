@@ -1,27 +1,36 @@
-# Sistema de Autenticación con OTP — FastAPI
+# Two-step authentication with OTP codes — FastAPI
 
-[![pruebas](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml)
+[![tests](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml)
 
-Autenticación en dos pasos: el usuario inicia sesión con correo y contraseña, recibe un **código OTP de 6 dígitos** por correo (válido 15 minutos) y, al verificarlo, obtiene un **token JWT** para las rutas protegidas.
+English · [Español](README.es.md)
 
-**Informe técnico completo:** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf)
+The user signs in with an email and password, receives a **6-digit OTP code** by email (valid for 15 minutes) and, once it's verified, gets a **JWT** for the protected routes.
+
+**Full technical report (in Spanish):** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf)
 
 | | |
 |---|---|
-| Autor | Erick Fabián Donado Fonseca |
-| Asignatura | Desarrollo de Software — Parcial |
-| Docente | Rafael Bladimir Pérez Meriño |
-| Universidad | Universidad Simón Bolívar, Barranquilla |
+| Author | Erick Fabián Donado Fonseca |
+| Course | Software Development — midterm project |
+| Instructor | Rafael Bladimir Pérez Meriño |
+| University | Universidad Simón Bolívar, Barranquilla |
 
 **Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Uvicorn · Railway
 
-El informe explica la arquitectura, el modelo de datos, la implementación, las medidas de seguridad, las pruebas, el despliegue y las evidencias de funcionamiento.
+The report covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, so its screenshots show the Spanish version.
 
----
+## Security
 
-## Instalación local
+- **Passwords** are hashed with bcrypt. Ones longer than bcrypt's 72-byte limit are rejected rather than silently cut.
+- **OTP codes** are stored as an HMAC keyed with `SECRET_KEY`, never in plain text. Each works once, expires after 15 minutes, and is cancelled after 5 wrong tries; a new code invalidates the previous one.
+- **Sign-in doesn't reveal accounts:** an unknown email and a wrong password get the same answer and take the same time, and a resend request gets the same answer whether or not the email has an account. (Registration does say when an email is already taken.)
+- **Sessions** store a SHA-256 of each JWT, so logout and refresh truly revoke a token before it expires. Changing the password closes the user's other sessions.
+- **Rate limits** per IP and route on sign-up, sign-in, OTP checks and resends, plus a 60-second wait between codes.
+- **Validation errors** never echo the submitted values, and unexpected errors return a generic 500.
 
-Requiere Python 3.10 o superior.
+## Run it locally
+
+Needs Python 3.10 or later.
 
 ```bash
 git clone https://github.com/KanuSaru/otp-auth-fastapi.git
@@ -34,55 +43,53 @@ pip install -r requirements.txt
 cp .env.example .env               # Windows: copy .env.example .env
 ```
 
-En `.env`, escribe un `SECRET_KEY` propio:
+In `.env`, set your own `SECRET_KEY`:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Con `EMAIL_BACKEND=console`, el código OTP aparece en la terminal, así puedes probar sin configurar el correo. Las opciones de Gmail y Brevo están explicadas en `.env.example`.
-
-## Ejecutar
+With `EMAIL_BACKEND=console` the OTP code is printed in the terminal, so you can try it without setting up email. The Gmail and Brevo options are explained in `.env.example`.
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-- http://127.0.0.1:8000: interfaz web (registro, login, código y perfil)
-- http://127.0.0.1:8000/docs: documentación interactiva (Swagger)
+- http://127.0.0.1:8000: web page (sign-up, sign-in, code and profile)
+- http://127.0.0.1:8000/docs: interactive docs (Swagger)
 
-## Pruebas
+## Tests
 
 ```bash
 pytest
 ```
 
-29 pruebas: 14 unitarias y 15 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13.
+29 tests: 14 unit and 15 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13.
 
 ## Endpoints
 
-| Método | Ruta | Descripción | Auth |
+| Method | Route | Description | Auth |
 |---|---|---|---|
-| POST | `/auth/register` | Registrar usuario | No |
-| POST | `/auth/login` | Validar contraseña y enviar OTP | No |
-| POST | `/auth/verify-otp` | Verificar OTP y obtener JWT | No |
-| POST | `/auth/resend-otp` | Reenviar OTP | No |
-| POST | `/auth/refresh` | Renovar el JWT (revoca el actual) | Sí |
-| POST | `/auth/logout` | Cerrar sesión y revocar el token | Sí |
-| GET | `/users/profile` | Ver perfil | Sí |
-| PUT | `/users/profile` | Actualizar nombre o contraseña | Sí |
+| POST | `/auth/register` | Register a user | No |
+| POST | `/auth/login` | Check the password and send an OTP | No |
+| POST | `/auth/verify-otp` | Check the OTP and get a JWT | No |
+| POST | `/auth/resend-otp` | Resend the OTP | No |
+| POST | `/auth/refresh` | Renew the JWT (revokes the current one) | Yes |
+| POST | `/auth/logout` | Sign out and revoke the token | Yes |
+| GET | `/users/profile` | View the profile | Yes |
+| PUT | `/users/profile` | Update the name or password | Yes |
 
-## Despliegue
+## Deployment
 
-Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo, así que para probarlo córrelo en local como se explica arriba. Para volver a desplegarlo en Railway, cada push a `main` despliega de nuevo. `railway.json` define el arranque con Uvicorn y el chequeo de salud en `/health`. La base SQLite vive en un volumen montado en `/data`.
+It was deployed on Railway during the course; that deployment is no longer running, so run it locally as shown above to try it. To deploy it on Railway again, every push to `main` redeploys. `railway.json` sets the Uvicorn start command and the `/health` check. The SQLite database lives on a volume mounted at `/data`.
 
-| Variable | Valor en producción |
+| Variable | Production value |
 |---|---|
 | `ENVIRONMENT` | `production` |
-| `SECRET_KEY` | clave aleatoria de al menos 32 caracteres |
+| `SECRET_KEY` | a random key of at least 32 characters |
 | `DATABASE_URL` | `sqlite:////data/auth.db` |
 | `EMAIL_BACKEND` | `brevo_api` |
-| `EMAIL_FROM` | remitente verificado en Brevo |
-| `BREVO_API_KEY` | clave de la API de Brevo |
+| `EMAIL_FROM` | a verified Brevo sender |
+| `BREVO_API_KEY` | the Brevo API key |
 
-Railway bloquea los puertos SMTP en sus planes gratuitos, por eso en producción el correo se envía por la API HTTPS de Brevo. El envío con `smtplib` sigue en el código (`EMAIL_BACKEND=smtp`) y se usa en local con Gmail.
+Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
