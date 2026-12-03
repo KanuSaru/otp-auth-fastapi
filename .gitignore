@@ -18,3 +18,4 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+e2e-artifacts/

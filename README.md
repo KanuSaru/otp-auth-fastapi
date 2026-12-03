@@ -90,7 +90,19 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-32 tests: 15 unit and 17 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
+32 tests: 15 unit and 17 integration. They use an in-memory database and send no real email.
+
+There are also 3 browser tests that drive the web page in Chromium with [Playwright](https://playwright.dev/python/): sign-up, field errors, a wrong code, signing in again within the cooldown, the session, renewing the token and session expiry. They start the app on their own and read the code from its output:
+
+```bash
+pip install -r requirements-e2e.txt
+playwright install chromium
+pytest -m e2e
+```
+
+If one fails, a screenshot and the server log are saved in `e2e-artifacts/`.
+
+GitHub Actions runs the tests on every push with Python 3.10, 3.12 and 3.13, runs the browser tests, and builds the Docker image to check that the app starts.
 
 ## Endpoints
 
