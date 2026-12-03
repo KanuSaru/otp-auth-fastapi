@@ -1,0 +1,26 @@
+# Local run in one command:  docker compose up
+# Then open http://localhost:8000. The OTP code is printed in this terminal.
+#
+# Values come from .env if it exists (cp .env.example .env), otherwise from
+# the defaults below. The placeholder SECRET_KEY is for trying it locally only:
+# the app refuses to start with it when ENVIRONMENT=production.
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-insecure-docker-compose-key-change-me-0123456789}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-console}
+      DATABASE_URL: sqlite:////data/auth.db
+    volumes:
+      - otp-data:/data
+    restart: unless-stopped
+
+volumes:
+  otp-data:

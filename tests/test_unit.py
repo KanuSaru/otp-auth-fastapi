@@ -1,4 +1,4 @@
-"""Tests unitarios: funciones aisladas de seguridad, OTP y rate limiting."""
+"""Unit tests: isolated security, OTP and rate-limiting functions."""
 
 from datetime import timedelta
 
@@ -18,41 +18,41 @@ from app.services import otp_service
 
 @pytest.fixture
 def user(db) -> User:
-    """Usuario guardado directamente en la base de datos."""
-    u = User(email="unit@example.com", password_hash=hash_password("Segura123"), full_name="Unit Test")
+    """A user saved straight to the database."""
+    u = User(email="unit@example.com", password_hash=hash_password("Secure123"), full_name="Unit Test")
     db.add(u)
     db.commit()
     db.refresh(u)
     return u
 
 
-# ---------- Contraseñas ----------
+# ---------- Passwords ----------
 
 def test_password_hash_and_verify():
-    """El hash valida la contraseña correcta y rechaza una incorrecta."""
-    hashed = hash_password("Segura123")
-    assert hashed != "Segura123"
-    assert verify_password("Segura123", hashed)
-    assert not verify_password("Otra1234", hashed)
+    """The hash accepts the right password and rejects a wrong one."""
+    hashed = hash_password("Secure123")
+    assert hashed != "Secure123"
+    assert verify_password("Secure123", hashed)
+    assert not verify_password("Other1234", hashed)
 
 
 def test_password_hash_uses_random_salt():
-    """Dos hashes de la misma contraseña son distintos (sal aleatoria de bcrypt)."""
-    assert hash_password("Segura123") != hash_password("Segura123")
+    """Two hashes of the same password differ (bcrypt's random salt)."""
+    assert hash_password("Secure123") != hash_password("Secure123")
 
 
 def test_register_schema_rejects_weak_password():
-    """La contraseña debe tener letras y números."""
+    """The password must have letters and numbers."""
     with pytest.raises(ValidationError):
-        UserRegister(email="a@example.com", password="soloLetras", full_name="Ana")
+        UserRegister(email="a@example.com", password="onlyLetters", full_name="Ana")
     with pytest.raises(ValidationError):
-        UserRegister(email="no-es-un-correo", password="Segura123", full_name="Ana")
+        UserRegister(email="not-an-email", password="Secure123", full_name="Ana")
 
 
 # ---------- JWT ----------
 
 def test_jwt_contains_expected_claims():
-    """El token incluye sub, exp, iat y jti, y se decodifica correctamente."""
+    """The token includes sub, exp, iat and jti, and decodes correctly."""
     token, expires_at = create_access_token(42)
     payload = decode_access_token(token)
     assert payload["sub"] == "42"
@@ -61,7 +61,7 @@ def test_jwt_contains_expected_claims():
 
 
 def test_jwt_expired_is_rejected(monkeypatch):
-    """Un token vencido lanza ExpiredSignatureError."""
+    """An expired token raises ExpiredSignatureError."""
     monkeypatch.setattr(settings, "access_token_expire_minutes", -1)
     token, _ = create_access_token(1)
     with pytest.raises(jwt.ExpiredSignatureError):
@@ -69,8 +69,8 @@ def test_jwt_expired_is_rejected(monkeypatch):
 
 
 def test_jwt_with_wrong_signature_is_rejected():
-    """Un token firmado con otra llave es inválido."""
-    forged = jwt.encode({"sub": "1", "jti": "x", "type": "access", "exp": 9999999999}, "otra-llave-falsa-con-mas-de-32-caracteres", algorithm="HS256")
+    """A token signed with another key is invalid."""
+    forged = jwt.encode({"sub": "1", "jti": "x", "type": "access", "exp": 9999999999}, "another-fake-key-longer-than-32-characters", algorithm="HS256")
     with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(forged)
 
@@ -78,14 +78,14 @@ def test_jwt_with_wrong_signature_is_rejected():
 # ---------- OTP ----------
 
 def test_generated_otp_has_six_digits():
-    """El código siempre tiene 6 dígitos numéricos."""
+    """The code always has 6 numeric digits."""
     for _ in range(50):
         code = otp_service.generate_otp_code()
         assert len(code) == 6 and code.isdigit()
 
 
 def test_otp_is_stored_hashed_with_15_minute_expiry(db, user):
-    """En la base de datos queda el HMAC, no el código, y vence en 15 minutos."""
+    """The database keeps the HMAC, not the code, and it expires in 15 minutes."""
     code = otp_service.create_otp(db, user)
     stored = db.query(OTPCode).filter_by(user_id=user.id).one()
     assert stored.code != code
@@ -95,14 +95,14 @@ def test_otp_is_stored_hashed_with_15_minute_expiry(db, user):
 
 
 def test_otp_can_only_be_used_once(db, user):
-    """Un código correcto funciona una sola vez."""
+    """A correct code works only once."""
     code = otp_service.create_otp(db, user)
     assert otp_service.verify_otp(db, user, code) is True
     assert otp_service.verify_otp(db, user, code) is False
 
 
 def test_expired_otp_is_rejected(db, user):
-    """Un código vencido no se acepta aunque sea correcto."""
+    """An expired code is rejected even if correct."""
     code = otp_service.create_otp(db, user)
     otp = db.query(OTPCode).filter_by(user_id=user.id).one()
     otp.expires_at = utcnow() - timedelta(seconds=1)
@@ -111,7 +111,7 @@ def test_expired_otp_is_rejected(db, user):
 
 
 def test_otp_is_invalidated_after_max_attempts(db, user):
-    """Tras 5 intentos fallidos el código queda anulado, incluso el correcto."""
+    """After 5 failed attempts the code is cancelled, even the right one."""
     code = otp_service.create_otp(db, user)
     wrong = "000000" if code != "000000" else "111111"
     for _ in range(settings.otp_max_attempts):
@@ -120,28 +120,49 @@ def test_otp_is_invalidated_after_max_attempts(db, user):
 
 
 def test_new_otp_invalidates_previous(db, user):
-    """Al generar un código nuevo, el anterior deja de servir."""
+    """Generating a new code invalidates the previous one."""
     old = otp_service.create_otp(db, user)
     new = otp_service.create_otp(db, user)
-    if old != new:  # (probabilidad 1 en un millón de que coincidan)
+    if old != new:  # (a one-in-a-million chance they match)
         assert otp_service.verify_otp(db, user, old) is False
     assert otp_service.verify_otp(db, user, new) is True
 
 
-# ---------- Rate limiting y middleware ----------
+# ---------- Rate limiting and middleware ----------
 
 def test_rate_limiter_blocks_after_limit():
-    """Permite N peticiones en la ventana y bloquea la siguiente."""
+    """Allows N requests in the window and blocks the next one."""
     rl = RateLimiter()
     assert all(rl.hit("k", limit=3, window_seconds=60) == 0 for _ in range(3))
     assert rl.hit("k", limit=3, window_seconds=60) > 0
-    assert rl.hit("otra-clave", limit=3, window_seconds=60) == 0
+    assert rl.hit("other-key", limit=3, window_seconds=60) == 0
 
 
 def test_protected_paths():
-    """El middleware protege solo las rutas indicadas."""
+    """The middleware protects only the listed routes."""
     assert is_protected("/users/profile")
     assert is_protected("/auth/logout")
     assert is_protected("/auth/refresh")
     assert not is_protected("/auth/login")
-    assert not is_protected("/users-publico")
+    assert not is_protected("/users-public")
+
+
+# ---------- Startup checks ----------
+
+def test_production_refuses_the_compose_placeholder_key(monkeypatch):
+    """The placeholder SECRET_KEY from docker-compose.yml can't be used in production."""
+    import asyncio
+
+    from app.config import INSECURE_KEY_PREFIX
+    from app.main import app, lifespan
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "email_backend", "brevo_api")
+    monkeypatch.setattr(settings, "secret_key", INSECURE_KEY_PREFIX + "-0123456789abcdef0123456789")
+
+    async def start():
+        async with lifespan(app):
+            pass
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        asyncio.run(start())

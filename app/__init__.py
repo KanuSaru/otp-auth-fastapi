@@ -1,6 +1,6 @@
-"""Sistema de Autenticación con OTP - FastAPI.
+"""Two-step authentication with OTP codes - FastAPI.
 
-Paquete principal de la aplicación.
+The application's main package.
 """
 
 __version__ = "1.0.0"

@@ -1,32 +1,67 @@
-# Sistema de Autenticación con OTP — FastAPI
+# Two-step authentication with OTP codes — FastAPI
 
-[![pruebas](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/pruebas.yml)
+[![tests](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml)
 
-Autenticación en dos pasos: el usuario inicia sesión con correo y contraseña, recibe un **código OTP de 6 dígitos** por correo (válido 15 minutos) y, al verificarlo, obtiene un **token JWT** para las rutas protegidas.
+English · [Español](README.es.md)
 
-**Informe técnico completo:** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf)
+A FastAPI backend for sign-in with two factors. The user enters an email and password, receives a **6-digit code by email** (valid for 15 minutes) and, once it's verified, gets a **JWT** for the protected routes. Tokens can be renewed and revoked, and sign-in never reveals which emails have an account.
 
-| | |
-|---|---|
-| Autor | Erick Fabián Donado Fonseca |
-| Asignatura | Desarrollo de Software — Parcial |
-| Docente | Rafael Bladimir Pérez Meriño |
-| Universidad | Universidad Simón Bolívar, Barranquilla |
+It comes with a web page that walks through the whole flow and shows every API request and response as it happens, so you can see what the backend does without opening Swagger.
 
-**Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Uvicorn · Railway
+![Creating an account, entering the emailed code and landing in the session, with the API request log filling in on the right](docs/demo.gif)
 
-El informe explica la arquitectura, el modelo de datos, la implementación, las medidas de seguridad, las pruebas, el despliegue y las evidencias de funcionamiento.
+**Stack:** FastAPI · SQLAlchemy · SQLite · PyOTP · bcrypt · PyJWT · smtplib / Brevo · pytest · Docker
 
----
+## Try it in one command
 
-## Instalación local
-
-Requiere Python 3.10 o superior.
+With [Docker](https://docs.docker.com/get-docker/):
 
 ```bash
 git clone https://github.com/KanuSaru/otp-auth-fastapi.git
 cd otp-auth-fastapi
+docker compose up
+```
 
+Open http://localhost:8000. No email is sent in this mode: the code is printed in the terminal running `docker compose`, and the page tells you so. The interactive API docs are at http://localhost:8000/docs.
+
+The compose file uses a placeholder `SECRET_KEY` so it starts without any setup. It's fine for trying the project locally, and the app refuses to start with it in production. To use your own settings (a real key, Gmail or Brevo), copy `.env.example` to `.env` and edit it: compose reads it automatically.
+
+## How sign-in works
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as API
+    participant M as Email
+
+    U->>A: POST /auth/login (email + password)
+    A->>A: Check the password with bcrypt
+    A->>M: 6-digit code (stored only as an HMAC)
+    A-->>U: 200 "Code sent" + expires_in, resend_after
+    M-->>U: The code arrives
+    U->>A: POST /auth/verify-otp (email + code)
+    A->>A: Check expiry, attempts, single use
+    A-->>U: JWT (its hash is saved as a session)
+    U->>A: GET /users/profile (Bearer JWT)
+    A-->>U: Profile
+    U->>A: POST /auth/refresh or /auth/logout
+    A->>A: Revoke the current token
+```
+
+## Security
+
+- **Passwords** are hashed with bcrypt. Ones longer than bcrypt's 72-byte limit are rejected rather than silently cut.
+- **OTP codes** are stored as an HMAC keyed with `SECRET_KEY`, never in plain text. Each works once, expires after 15 minutes, and is cancelled after 5 wrong tries; a new code invalidates the previous one.
+- **Sign-in doesn't reveal accounts:** an unknown email and a wrong password get the same answer and take the same time, and a resend request gets the same answer whether or not the email has an account. (Registration does say when an email is already taken.)
+- **Sessions** store a SHA-256 of each JWT, so logout and refresh truly revoke a token before it expires. Changing the password closes the user's other sessions.
+- **Rate limits** per IP and route on sign-up, sign-in, OTP checks and resends, plus a 60-second wait between codes.
+- **Validation errors** never echo the submitted values, and unexpected errors return a generic 500.
+
+## Run it without Docker
+
+Needs Python 3.10 or later.
+
+```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -34,55 +69,75 @@ pip install -r requirements.txt
 cp .env.example .env               # Windows: copy .env.example .env
 ```
 
-En `.env`, escribe un `SECRET_KEY` propio:
+In `.env`, set your own `SECRET_KEY`:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Con `EMAIL_BACKEND=console`, el código OTP aparece en la terminal, así puedes probar sin configurar el correo. Las opciones de Gmail y Brevo están explicadas en `.env.example`.
-
-## Ejecutar
+With `EMAIL_BACKEND=console` the OTP code is printed in the terminal, so you can try it without setting up email. The Gmail and Brevo options are explained in `.env.example`.
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-- http://127.0.0.1:8000: interfaz web (registro, login, código y perfil)
-- http://127.0.0.1:8000/docs: documentación interactiva (Swagger)
+- http://127.0.0.1:8000: web page (sign-up, sign-in, code and profile)
+- http://127.0.0.1:8000/docs: interactive docs (Swagger)
 
-## Pruebas
+## Tests
 
 ```bash
 pytest
 ```
 
-29 pruebas: 14 unitarias y 15 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13.
+32 tests: 15 unit and 17 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
 
 ## Endpoints
 
-| Método | Ruta | Descripción | Auth |
+| Method | Route | Description | Auth |
 |---|---|---|---|
-| POST | `/auth/register` | Registrar usuario | No |
-| POST | `/auth/login` | Validar contraseña y enviar OTP | No |
-| POST | `/auth/verify-otp` | Verificar OTP y obtener JWT | No |
-| POST | `/auth/resend-otp` | Reenviar OTP | No |
-| POST | `/auth/refresh` | Renovar el JWT (revoca el actual) | Sí |
-| POST | `/auth/logout` | Cerrar sesión y revocar el token | Sí |
-| GET | `/users/profile` | Ver perfil | Sí |
-| PUT | `/users/profile` | Actualizar nombre o contraseña | Sí |
+| POST | `/auth/register` | Register a user | No |
+| POST | `/auth/login` | Check the password and send an OTP | No |
+| POST | `/auth/verify-otp` | Check the OTP and get a JWT | No |
+| POST | `/auth/resend-otp` | Resend the OTP | No |
+| POST | `/auth/refresh` | Renew the JWT (revokes the current one) | Yes |
+| POST | `/auth/logout` | Sign out and revoke the token | Yes |
+| GET | `/users/profile` | View the profile | Yes |
+| PUT | `/users/profile` | Update the name or password | Yes |
+| GET | `/info` | API version and OTP timings | No |
+| GET | `/health` | Health check | No |
 
-## Despliegue
+`/auth/login` and `/auth/resend-otp` return `expires_in` and `resend_after` (in seconds) with the message. If a code was sent less than a minute earlier, `/auth/login` answers 429 with `Retry-After` and `X-OTP-Pending: true`: the earlier code still works, so a client can go straight to the code step.
 
-Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo, así que para probarlo córrelo en local como se explica arriba. Para volver a desplegarlo en Railway, cada push a `main` despliega de nuevo. `railway.json` define el arranque con Uvicorn y el chequeo de salud en `/health`. La base SQLite vive en un volumen montado en `/data`.
+## Deployment
 
-| Variable | Valor en producción |
+It was deployed on Railway during the course; that deployment is no longer running. To deploy it again, any host that runs a Docker image works.
+
+**Render, in one click:** the button below reads [`render.yaml`](render.yaml), creates a free web service from the Dockerfile and generates `SECRET_KEY`. It asks for `EMAIL_FROM` and `BREVO_API_KEY` (a free [Brevo](https://www.brevo.com/) account works). The free plan has no persistent disk, so the database starts empty after each restart or deploy: fine for a demo.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/KanuSaru/otp-auth-fastapi)
+
+**Any other host:** mount a volume at `/data` for the SQLite database, and set these variables:
+
+| Variable | Production value |
 |---|---|
 | `ENVIRONMENT` | `production` |
-| `SECRET_KEY` | clave aleatoria de al menos 32 caracteres |
-| `DATABASE_URL` | `sqlite:////data/auth.db` |
+| `SECRET_KEY` | a random key of at least 32 characters |
+| `DATABASE_URL` | `sqlite:////data/auth.db` (the image's default) |
 | `EMAIL_BACKEND` | `brevo_api` |
-| `EMAIL_FROM` | remitente verificado en Brevo |
-| `BREVO_API_KEY` | clave de la API de Brevo |
+| `EMAIL_FROM` | a verified Brevo sender |
+| `BREVO_API_KEY` | the Brevo API key |
+| `FORWARDED_ALLOW_IPS` | the host's proxy IPs (or `*` if only the proxy can reach the app), so the rate limit sees real client IPs |
 
-Railway bloquea los puertos SMTP en sus planes gratuitos, por eso en producción el correo se envía por la API HTTPS de Brevo. El envío con `smtplib` sigue en el código (`EMAIL_BACKEND=smtp`) y se usa en local con Gmail.
+On Railway, every push to `main` redeploys; `railway.json` sets the start command and the `/health` check. Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
+
+## About
+
+| | |
+|---|---|
+| Author | Erick Fabián Donado Fonseca |
+| Course | Software Development — midterm project |
+| Instructor | Rafael Bladimir Pérez Meriño |
+| University | Universidad Simón Bolívar, Barranquilla |
+
+**Full technical report (in Spanish):** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf). It covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, and the web page and Docker setup were improved later, so its screenshots show the earlier Spanish version.

@@ -1,7 +1,7 @@
-"""Configuración centralizada de la aplicación.
+"""The application's settings, in one place.
 
-Todas las variables se leen del entorno (o del archivo ``.env``) usando
-pydantic-settings. Así ningún secreto queda escrito en el código.
+Every value is read from the environment (or the ``.env`` file) with
+pydantic-settings, so no secret is ever written in the code.
 """
 
 from functools import lru_cache
@@ -10,45 +10,48 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Start of the placeholder SECRET_KEY in docker-compose.yml; refused in production.
+INSECURE_KEY_PREFIX = "insecure-docker-compose-key"
+
 
 class Settings(BaseSettings):
-    """Variables de entorno de la aplicación.
+    """The application's environment variables.
 
-    Cada atributo corresponde a una variable de entorno con el mismo nombre
-    en mayúsculas (por ejemplo ``secret_key`` -> ``SECRET_KEY``).
+    Each attribute matches the environment variable with the same name in
+    capitals (for example ``secret_key`` -> ``SECRET_KEY``).
     """
 
-    # env_ignore_empty: una variable definida pero vacía usa el valor por defecto.
+    # env_ignore_empty: a variable that is set but empty falls back to the default.
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True)
 
     # --- General ---
     app_name: str = "OTP Auth API"
     environment: Literal["development", "production", "test"] = "development"
 
-    # --- Base de datos ---
+    # --- Database ---
     database_url: str = "sqlite:///./auth.db"
 
     # --- JWT ---
-    # Obligatoria: sin SECRET_KEY la app no arranca (evita usar una clave por defecto insegura).
+    # Required: without SECRET_KEY the app won't start (so an insecure default key is never used).
     secret_key: str = Field(..., min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
-    # --- Contraseñas ---
-    bcrypt_rounds: int = Field(12, ge=4, le=16)  # costo de bcrypt (los tests usan 4 para ir rápido)
+    # --- Passwords ---
+    bcrypt_rounds: int = Field(12, ge=4, le=16)  # bcrypt cost (the tests use 4 to run fast)
 
     # --- OTP ---
-    otp_expire_minutes: int = Field(15, ge=1, le=15)  # el parcial exige máximo 15 minutos
-    otp_max_attempts: int = 5          # intentos fallidos antes de invalidar el código
-    otp_resend_cooldown_seconds: int = 60  # espera mínima entre dos códigos
+    otp_expire_minutes: int = Field(15, ge=1, le=15)  # the assignment requires 15 minutes at most
+    otp_max_attempts: int = 5          # failed attempts before the code is invalidated
+    otp_resend_cooldown_seconds: int = 60  # minimum wait between two codes
 
     # --- Rate limiting ---
     rate_limit_enabled: bool = True
 
-    # --- Correo ---
+    # --- Email ---
     # smtp      -> smtplib (Gmail, Brevo SMTP, etc.)
-    # brevo_api -> API HTTPS de Brevo (útil en hostings que bloquean SMTP)
-    # console   -> imprime el correo en consola (SOLO desarrollo local)
+    # brevo_api -> Brevo's HTTPS API (for hosts that block SMTP)
+    # console   -> prints the email to the console (local development ONLY)
     email_backend: Literal["smtp", "brevo_api", "console"] = "console"
     email_from: str = "no-reply@example.com"
     email_from_name: str = "OTP Auth API"
@@ -57,7 +60,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_use_ssl: bool = False  # True para el puerto 465 (SSL directo); False usa STARTTLS
+    smtp_use_ssl: bool = False  # True for port 465 (direct SSL); False uses STARTTLS
     smtp_timeout: int = 10
 
     brevo_api_key: str = ""
@@ -65,7 +68,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Devuelve una única instancia de configuración (cacheada)."""
+    """Returns a single (cached) settings instance."""
     return Settings()
 
 

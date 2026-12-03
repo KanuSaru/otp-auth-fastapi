@@ -1,0 +1,27 @@
+# Render Blueprint: deploys the Docker image as a free web service.
+# One click: https://render.com/deploy?repo=https://github.com/KanuSaru/otp-auth-fastapi
+#
+# The free plan has no persistent disk, so the SQLite database starts empty
+# whenever the service restarts or redeploys. Fine for a demo; for real use,
+# pick a paid plan and add a disk mounted at /data.
+
+services:
+  - type: web
+    name: otp-auth-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true            # every push to main redeploys
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true     # Render creates a random key
+      - key: EMAIL_BACKEND
+        value: brevo_api        # free hosts often block SMTP ports
+      - key: EMAIL_FROM
+        sync: false             # a sender verified in Brevo; asked for on the first deploy
+      - key: BREVO_API_KEY
+        sync: false             # asked for on the first deploy
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"              # only Render's proxy reaches the app, so trust its X-Forwarded-For

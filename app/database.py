@@ -1,4 +1,4 @@
-"""Configuración de la base de datos con SQLAlchemy 2.0 (SQLite)."""
+"""Database setup with SQLAlchemy 2.0 (SQLite)."""
 
 from collections.abc import Generator
 from datetime import datetime, timezone
@@ -11,12 +11,12 @@ from app.config import settings
 
 engine_kwargs: dict = {}
 if settings.database_url.startswith("sqlite"):
-    # check_same_thread=False: FastAPI atiende peticiones en varios hilos y SQLite,
-    # por defecto, solo permite usar la conexión en el hilo que la creó.
+    # check_same_thread=False: FastAPI serves requests on several threads, and by default
+    # SQLite only lets a connection be used on the thread that created it.
     engine_kwargs["connect_args"] = {"check_same_thread": False}
     if settings.database_url in ("sqlite://", "sqlite:///:memory:"):
-        # Base en memoria (tests): una sola conexión compartida para que todas
-        # las sesiones vean las mismas tablas.
+        # In-memory database (tests): one shared connection so every session
+        # sees the same tables.
         engine_kwargs["poolclass"] = StaticPool
 
 engine = create_engine(settings.database_url, **engine_kwargs)
@@ -24,20 +24,20 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 class Base(DeclarativeBase):
-    """Clase base de la que heredan todos los modelos."""
+    """Base class every model inherits from."""
 
 
 def utcnow() -> datetime:
-    """Fecha y hora actual en UTC, sin zona horaria.
+    """The current date and time in UTC, without a time zone.
 
-    SQLite no guarda la zona horaria, así que trabajamos siempre con
-    datetimes "naive" en UTC para que las comparaciones sean consistentes.
+    SQLite doesn't store time zones, so the app always works with "naive"
+    UTC datetimes to keep comparisons consistent.
     """
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def get_db() -> Generator[Session, None, None]:
-    """Dependencia de FastAPI que abre una sesión por petición y la cierra al final."""
+    """FastAPI dependency that opens one session per request and closes it at the end."""
     db = SessionLocal()
     try:
         yield db
@@ -46,7 +46,7 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    """Crea las tablas si no existen."""
-    from app import models  # noqa: F401  (registra los modelos en Base.metadata)
+    """Creates the tables if they don't exist."""
+    from app import models  # noqa: F401  (registers the models in Base.metadata)
 
     Base.metadata.create_all(bind=engine)

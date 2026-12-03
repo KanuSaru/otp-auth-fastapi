@@ -1,4 +1,4 @@
-"""Tests de integración: peticiones HTTP reales contra la app completa."""
+"""Integration tests: real HTTP requests against the whole app."""
 
 from app.config import settings
 from app.services import email_service
@@ -6,14 +6,14 @@ from tests.conftest import EMAIL, PASSWORD, login_and_get_token, register
 
 
 def auth(token: str) -> dict:
-    """Header Authorization para un token."""
+    """Authorization header for a token."""
     return {"Authorization": f"Bearer {token}"}
 
 
-# ---------- Flujo completo ----------
+# ---------- Full flow ----------
 
 def test_full_flow_register_login_otp_profile(client, outbox):
-    """Registro -> login -> llega OTP -> verify -> perfil protegido."""
+    """Register -> login -> OTP arrives -> verify -> protected profile."""
     r = register(client)
     assert r.status_code == 201
     body = r.json()
@@ -22,6 +22,8 @@ def test_full_flow_register_login_otp_profile(client, outbox):
 
     r = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 200
+    assert r.json()["expires_in"] == settings.otp_expire_minutes * 60
+    assert r.json()["resend_after"] == settings.otp_resend_cooldown_seconds
     assert len(outbox) == 1 and outbox[0]["to"] == EMAIL
 
     r = client.post("/auth/verify-otp", json={"email": EMAIL, "code": outbox[0]["code"]})
@@ -34,35 +36,35 @@ def test_full_flow_register_login_otp_profile(client, outbox):
     assert r.json()["full_name"] == "Erick Donado"
 
 
-# ---------- Registro ----------
+# ---------- Registration ----------
 
 def test_register_duplicate_email_returns_409(client):
-    """No se puede registrar dos veces el mismo correo (ni cambiando mayúsculas)."""
+    """The same email can't register twice (not even with different capitals)."""
     assert register(client).status_code == 201
     assert register(client, email=EMAIL.upper()).status_code == 409
 
 
 def test_register_invalid_data_returns_422_without_echoing_password(client):
-    """Errores de validación sin devolver la contraseña enviada."""
-    r = client.post("/auth/register", json={"email": "malo", "password": "MiClave999", "full_name": "A"})
+    """Validation errors don't echo the password sent."""
+    r = client.post("/auth/register", json={"email": "bad", "password": "MyPass999", "full_name": "A"})
     assert r.status_code == 422
-    assert "MiClave999" not in r.text
+    assert "MyPass999" not in r.text
 
 
-# ---------- Login y OTP ----------
+# ---------- Login and OTP ----------
 
 def test_login_wrong_password_and_unknown_email_look_the_same(client, outbox):
-    """Ambos casos responden 401 con el mismo mensaje y no envían correo."""
+    """Both cases answer 401 with the same message and send no email."""
     register(client)
-    r1 = client.post("/auth/login", json={"email": EMAIL, "password": "Incorrecta1"})
-    r2 = client.post("/auth/login", json={"email": "nadie@example.com", "password": "Incorrecta1"})
+    r1 = client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"})
+    r2 = client.post("/auth/login", json={"email": "nobody@example.com", "password": "WrongPass1"})
     assert r1.status_code == r2.status_code == 401
     assert r1.json() == r2.json()
     assert outbox == []
 
 
 def test_wrong_otp_returns_401(client, outbox):
-    """Un código incorrecto no entrega token."""
+    """A wrong code returns no token."""
     register(client)
     client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     wrong = "000000" if outbox[0]["code"] != "000000" else "111111"
@@ -71,7 +73,7 @@ def test_wrong_otp_returns_401(client, outbox):
 
 
 def test_resend_otp_replaces_previous_code(client, outbox):
-    """El reenvío manda un código nuevo y el anterior deja de servir."""
+    """Resending sends a new code and the old one stops working."""
     register(client)
     client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     first = outbox[-1]["code"]
@@ -87,7 +89,7 @@ def test_resend_otp_replaces_previous_code(client, outbox):
 
 
 def test_resend_otp_without_pending_login_sends_nothing(client, outbox):
-    """Sin login previo no se envía nada, pero la respuesta es la misma (200)."""
+    """Without a prior login nothing is sent, but the answer is the same (200)."""
     register(client)
     r = client.post("/auth/resend-otp", json={"email": EMAIL})
     assert r.status_code == 200
@@ -95,20 +97,31 @@ def test_resend_otp_without_pending_login_sends_nothing(client, outbox):
 
 
 def test_login_cooldown_between_codes(client, outbox, monkeypatch):
-    """Pedir un segundo código de inmediato responde 429."""
+    """Asking for a second code right away answers 429."""
     monkeypatch.setattr(settings, "otp_resend_cooldown_seconds", 60)
     register(client)
     assert client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}).status_code == 200
     r = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 429
     assert "Retry-After" in r.headers
+    # The page uses this header to go to the code step: the first code still works.
+    assert r.headers["X-OTP-Pending"] == "true"
+
+
+def test_ip_rate_limit_does_not_claim_a_pending_code(client):
+    """The per-IP limit's 429 has no X-OTP-Pending header (no password was checked)."""
+    for _ in range(5):
+        client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"})
+    r = client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"})
+    assert r.status_code == 429
+    assert "X-OTP-Pending" not in r.headers
 
 
 def test_email_failure_returns_503(client, monkeypatch):
-    """Si el correo no sale, se responde 503 y se puede reintentar."""
+    """If the email doesn't go out, the answer is 503."""
     def broken_send(*_args, **_kwargs):
-        """Simula un servidor de correo caído."""
-        raise email_service.EmailDeliveryError("SMTP caído")
+        """Simulates a mail server that is down."""
+        raise email_service.EmailDeliveryError("SMTP down")
 
     monkeypatch.setattr(email_service, "send_otp_email", broken_send)
     register(client)
@@ -116,24 +129,24 @@ def test_email_failure_returns_503(client, monkeypatch):
     assert r.status_code == 503
 
 
-# ---------- Rutas protegidas, refresh y logout ----------
+# ---------- Protected routes, refresh and logout ----------
 
 def test_protected_route_requires_valid_token(client):
-    """Sin token, con token basura o con esquema incorrecto: 401."""
+    """No token, a garbage token or the wrong scheme: 401."""
     assert client.get("/users/profile").status_code == 401
-    assert client.get("/users/profile", headers=auth("no.es.un.jwt")).status_code == 401
+    assert client.get("/users/profile", headers=auth("not.a.jwt")).status_code == 401
     assert client.get("/users/profile", headers={"Authorization": "Basic abc"}).status_code == 401
 
 
 def test_logout_revokes_token(client, token):
-    """Después del logout el mismo token ya no sirve."""
+    """After logout the same token no longer works."""
     assert client.post("/auth/logout", headers=auth(token)).status_code == 200
     r = client.get("/users/profile", headers=auth(token))
     assert r.status_code == 401
 
 
 def test_refresh_returns_new_token_and_revokes_old(client, token):
-    """El refresh entrega otro token y el anterior queda revocado."""
+    """Refresh returns a new token and revokes the old one."""
     r = client.post("/auth/refresh", headers=auth(token))
     assert r.status_code == 200
     new_token = r.json()["access_token"]
@@ -142,40 +155,51 @@ def test_refresh_returns_new_token_and_revokes_old(client, token):
     assert client.get("/users/profile", headers=auth(token)).status_code == 401
 
 
-# ---------- Perfil ----------
+# ---------- Profile ----------
 
 def test_update_profile_name_and_password(client, outbox, token):
-    """Se puede cambiar el nombre; la contraseña exige la actual."""
+    """The name can be changed; the password needs the current one."""
     r = client.put("/users/profile", headers=auth(token), json={"full_name": "Erick F. Donado"})
     assert r.status_code == 200 and r.json()["full_name"] == "Erick F. Donado"
 
-    r = client.put("/users/profile", headers=auth(token), json={"current_password": "Mala1234", "new_password": "NuevaClave456"})
+    r = client.put("/users/profile", headers=auth(token), json={"current_password": "Wrong1234", "new_password": "NewPassword456"})
     assert r.status_code == 400
 
-    r = client.put("/users/profile", headers=auth(token), json={"current_password": PASSWORD, "new_password": "NuevaClave456"})
+    r = client.put("/users/profile", headers=auth(token), json={"current_password": PASSWORD, "new_password": "NewPassword456"})
     assert r.status_code == 200
 
-    # La nueva contraseña funciona para iniciar sesión.
-    assert login_and_get_token(client, outbox, password="NuevaClave456")
+    # The new password works to sign in.
+    assert login_and_get_token(client, outbox, password="NewPassword456")
 
 
-# ---------- Página web ----------
+# ---------- Web page ----------
 
 def test_home_page_is_served(client):
-    """La raíz entrega la página HTML y /info los datos de la API."""
+    """The root serves the HTML page and /info the API details."""
     r = client.get("/")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
-    assert "Acceso con código" in r.text
-    assert client.get("/info").json()["docs"] == "/docs"
+    assert "Sign in with a code" in r.text
+    info = client.get("/info").json()
+    assert info["docs"] == "/docs"
+    assert info["otp"]["expires_in"] == settings.otp_expire_minutes * 60
+    assert info["otp_in_console"] is True  # the tests use the console backend
+
+
+def test_fonts_are_served_by_the_app(client):
+    """The page's fonts come from /static, not from an outside service."""
+    page = client.get("/").text
+    assert "fonts.googleapis.com" not in page
+    r = client.get("/static/fonts/schibsted-grotesk-latin.woff2")
+    assert r.status_code == 200 and r.content[:4] == b"wOF2"
 
 
 # ---------- Rate limiting ----------
 
 def test_login_rate_limit_returns_429(client):
-    """Más de 5 intentos de login por minuto desde la misma IP: 429."""
+    """More than 5 login attempts per minute from the same IP: 429."""
     statuses = [
-        client.post("/auth/login", json={"email": EMAIL, "password": "Incorrecta1"}).status_code for _ in range(6)
+        client.post("/auth/login", json={"email": EMAIL, "password": "WrongPass1"}).status_code for _ in range(6)
     ]
     assert statuses[:5] == [401] * 5
     assert statuses[5] == 429
