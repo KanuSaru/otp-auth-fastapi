@@ -26,6 +26,8 @@ Open http://localhost:8000. No email is sent in this mode: the code is printed i
 
 The compose file uses a placeholder `SECRET_KEY` so it starts without any setup. It's fine for trying the project locally, and the app refuses to start with it in production. To use your own settings (a real key, Gmail or Brevo), copy `.env.example` to `.env` and edit it: compose reads it automatically.
 
+The optional `.env` (`env_file` with `required: false`) needs Docker Compose 2.24 or later; check with `docker compose version`.
+
 ## How sign-in works
 
 ```mermaid
@@ -54,7 +56,7 @@ sequenceDiagram
 - **OTP codes** are stored as an HMAC keyed with `SECRET_KEY`, never in plain text. Each works once, expires after 15 minutes, and is cancelled after 5 wrong tries; a new code invalidates the previous one.
 - **Sign-in doesn't reveal accounts:** an unknown email and a wrong password get the same answer and take the same time, and a resend request gets the same answer whether or not the email has an account. (Registration does say when an email is already taken.)
 - **Sessions** store a SHA-256 of each JWT, so logout and refresh truly revoke a token before it expires. Changing the password closes the user's other sessions.
-- **Rate limits** per IP and route on sign-up, sign-in, OTP checks and resends, plus a 60-second wait between codes.
+- **Rate limits** per IP and route on sign-up, sign-in, OTP checks and resends, plus a 60-second wait between codes. Behind a proxy, the client IP is read from `X-Forwarded-For` counting `TRUSTED_PROXY_HOPS` entries from the right, so a client can't dodge the limit by forging the header's leading entries (see [Deployment](#deployment)).
 - **Validation errors** never echo the submitted values, and unexpected errors return a generic 500.
 
 ## Run it without Docker
@@ -87,10 +89,11 @@ uvicorn app.main:app --reload
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt   # the app's dependencies plus pytest
 pytest
 ```
 
-32 tests: 15 unit and 17 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
+36 tests: 17 unit and 19 integration. They use an in-memory database and send no real email. GitHub Actions runs them on every push with Python 3.10, 3.12 and 3.13, and also builds the Docker image and checks that the app starts.
 
 ## Endpoints
 
@@ -127,9 +130,10 @@ It was deployed on Railway during the course; that deployment is no longer runni
 | `EMAIL_BACKEND` | `brevo_api` |
 | `EMAIL_FROM` | a verified Brevo sender |
 | `BREVO_API_KEY` | the Brevo API key |
-| `FORWARDED_ALLOW_IPS` | the host's proxy IPs (or `*` if only the proxy can reach the app), so the rate limit sees real client IPs |
+| `TRUSTED_PROXY_HOPS` | `1` behind one proxy that appends to `X-Forwarded-For` (Render, Railway); `0` if clients connect to the app directly. Unset, it is `1` when `ENVIRONMENT=production` and `0` otherwise (local runs, `docker compose`) |
+| `FORWARDED_ALLOW_IPS` | optional, read by Uvicorn: the host's proxy IPs (or `*` if only the proxy can reach the app), so it trusts the proxy's `X-Forwarded-Proto`. The rate limit doesn't depend on it |
 
-On Railway, every push to `main` redeploys; `railway.json` sets the start command and the `/health` check. Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
+On Railway, every push to `main` redeploys; `railway.json` sets the `/health` check and the restart policy, and the Dockerfile's command starts the app on Railway's `$PORT`. Set the variables above in the service's settings, including `TRUSTED_PROXY_HOPS=1` (also the default in production) and, optionally, `FORWARDED_ALLOW_IPS=*`. Railway blocks SMTP ports on its free plans, so in production the email goes through Brevo's HTTPS API. Sending with `smtplib` is still in the code (`EMAIL_BACKEND=smtp`) and is used locally with Gmail.
 
 ## About
 

@@ -203,3 +203,34 @@ def test_login_rate_limit_returns_429(client):
     ]
     assert statuses[:5] == [401] * 5
     assert statuses[5] == 429
+
+
+def _login_statuses(client, forwarded_for_values):
+    """Sends one wrong login per X-Forwarded-For value and returns the status codes."""
+    return [
+        client.post(
+            "/auth/login",
+            json={"email": EMAIL, "password": "WrongPass1"},
+            headers={"X-Forwarded-For": value},
+        ).status_code
+        for value in forwarded_for_values
+    ]
+
+
+def test_rate_limit_ignores_spoofed_forwarded_for_entries(client, monkeypatch):
+    """Behind one proxy, only the last X-Forwarded-For entry counts: forged leading entries share its bucket."""
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    spoofed = [f"10.0.0.{i}, 203.0.113.7" for i in range(6)]
+    statuses = _login_statuses(client, spoofed)
+    assert statuses[:5] == [401] * 5
+    assert statuses[5] == 429
+    # Another client (a different last entry) has its own bucket.
+    assert _login_statuses(client, ["10.0.0.1, 198.51.100.9"]) == [401]
+
+
+def test_rate_limit_without_proxy_ignores_forwarded_for(client, monkeypatch):
+    """With TRUSTED_PROXY_HOPS=0 the header is ignored and the connection's IP is used."""
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 0)
+    statuses = _login_statuses(client, [f"203.0.113.{i}" for i in range(6)])
+    assert statuses[:5] == [401] * 5
+    assert statuses[5] == 429
