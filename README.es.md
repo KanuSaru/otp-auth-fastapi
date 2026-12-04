@@ -4,6 +4,8 @@
 
 [English](README.md) · Español
 
+**[Demo en vivo: otp.erickdonado.com](https://otp.erickdonado.com)** (corre en el plan gratuito de Render: la primera visita puede tardar hasta un minuto mientras despierta, y las cuentas se borran en cada reinicio)
+
 Un backend en FastAPI para iniciar sesión con dos factores. El usuario escribe su correo y contraseña, recibe un **código de 6 dígitos por correo** (válido 15 minutos) y, al verificarlo, obtiene un **token JWT** para las rutas protegidas. Los tokens se pueden renovar y revocar, y el inicio de sesión nunca revela qué correos tienen cuenta.
 
 Incluye una página web que recorre todo el flujo y muestra cada petición a la API y su respuesta en el momento, así se ve lo que hace el backend sin abrir Swagger.
