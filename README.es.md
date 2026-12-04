@@ -95,7 +95,19 @@ pip install -r requirements-dev.txt   # las dependencias de la app más pytest
 pytest
 ```
 
-36 pruebas: 17 unitarias y 19 de integración. Usan una base en memoria y no envían correos reales. GitHub Actions las corre en cada push con Python 3.10, 3.12 y 3.13, y además construye la imagen de Docker y comprueba que la app arranca.
+36 pruebas: 17 unitarias y 19 de integración. Usan una base en memoria y no envían correos reales.
+
+Además hay 3 pruebas de navegador que manejan la página web en Chromium con [Playwright](https://playwright.dev/python/): registro, errores en los campos, un código equivocado, volver a iniciar sesión durante la espera, la sesión, renovar el token y el vencimiento de la sesión. Arrancan la app por su cuenta y leen el código de su salida:
+
+```bash
+pip install -r requirements-e2e.txt
+playwright install chromium
+pytest -m e2e
+```
+
+Si alguna falla, se guardan una captura y el log del servidor en `e2e-artifacts/`.
+
+GitHub Actions corre las pruebas en cada push con Python 3.10, 3.12 y 3.13, corre las pruebas de navegador y construye la imagen de Docker para comprobar que la app arranca.
 
 ## Endpoints
 

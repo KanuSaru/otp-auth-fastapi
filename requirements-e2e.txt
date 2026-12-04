@@ -1,0 +1,3 @@
+# Browser tests: pip install -r requirements-e2e.txt && playwright install chromium
+-r requirements-dev.txt
+playwright>=1.48
