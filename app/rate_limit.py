@@ -51,9 +51,25 @@ class RateLimiter:
 limiter = RateLimiter()
 
 
-def _client_ip(request: Request) -> str:
-    """The client's IP. Behind a proxy such as Railway's, Uvicorn reads it from
-    X-Forwarded-For thanks to ``--proxy-headers``."""
+def client_ip(request: Request) -> str:
+    """The client's IP, as seen by the last trusted proxy.
+
+    Each proxy appends the address it received the request from to
+    X-Forwarded-For, so with ``TRUSTED_PROXY_HOPS`` = N the client is the N-th
+    entry from the right. Entries further left come from the client and can be
+    forged, so they are never used (``request.client.host`` can't be used
+    either: with ``FORWARDED_ALLOW_IPS=*`` Uvicorn fills it from the leftmost
+    entry). With 0 hops, or if the header is missing or shorter than expected,
+    ``request.client.host`` is used: the TCP peer, unless Uvicorn rewrote it
+    from the header (a too-short header means TRUSTED_PROXY_HOPS is set higher
+    than the real number of proxies).
+    """
+    hops = settings.proxy_hops
+    if hops > 0:
+        header = ",".join(request.headers.getlist("x-forwarded-for"))
+        entries = [e.strip() for e in header.split(",") if e.strip()]
+        if len(entries) >= hops:
+            return entries[-hops]
     return request.client.host if request.client else "unknown"
 
 
@@ -69,7 +85,7 @@ def rate_limit(limit: int, window_seconds: int):
         """Counts the request and answers 429 if over the limit."""
         if not settings.rate_limit_enabled:
             return
-        key = f"{request.url.path}:{_client_ip(request)}"
+        key = f"{request.url.path}:{client_ip(request)}"
         retry_after = limiter.hit(key, limit, window_seconds)
         if retry_after:
             raise HTTPException(

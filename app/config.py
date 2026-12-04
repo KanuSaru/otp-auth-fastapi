@@ -47,6 +47,19 @@ class Settings(BaseSettings):
 
     # --- Rate limiting ---
     rate_limit_enabled: bool = True
+    # Proxies in front of the app that append to X-Forwarded-For (Render and
+    # Railway: 1). The client IP is the entry that many places from the RIGHT,
+    # because a client can put anything at the left of the header.
+    # 0 = ignore the header and use the TCP peer (no proxy). Unset: 1 when
+    # ENVIRONMENT=production, else 0 (local runs and docker compose).
+    trusted_proxy_hops: int | None = Field(None, ge=0)
+
+    @property
+    def proxy_hops(self) -> int:
+        """TRUSTED_PROXY_HOPS, or its default for the current environment."""
+        if self.trusted_proxy_hops is not None:
+            return self.trusted_proxy_hops
+        return 1 if self.environment == "production" else 0
 
     # --- Email ---
     # smtp      -> smtplib (Gmail, Brevo SMTP, etc.)

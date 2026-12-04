@@ -23,5 +23,7 @@ services:
         sync: false             # a sender verified in Brevo; asked for on the first deploy
       - key: BREVO_API_KEY
         sync: false             # asked for on the first deploy
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"              # Render's proxy appends the client IP to X-Forwarded-For; the rate limit uses that last entry
       - key: FORWARDED_ALLOW_IPS
-        value: "*"              # only Render's proxy reaches the app, so trust its X-Forwarded-For
+        value: "*"              # only Render's proxy reaches the app, so Uvicorn may trust its X-Forwarded-Proto (https)
