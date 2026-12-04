@@ -1,0 +1,4 @@
+# Runtime dependencies plus the test tools:  pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest>=8.0

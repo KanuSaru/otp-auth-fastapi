@@ -5,12 +5,13 @@ from datetime import timedelta
 import jwt
 import pytest
 from pydantic import ValidationError
+from starlette.requests import Request
 
 from app.config import settings
 from app.database import utcnow
 from app.middleware import is_protected
 from app.models import OTPCode, User
-from app.rate_limit import RateLimiter
+from app.rate_limit import RateLimiter, client_ip
 from app.schemas import UserRegister
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.services import otp_service
@@ -166,3 +167,35 @@ def test_production_refuses_the_compose_placeholder_key(monkeypatch):
 
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
         asyncio.run(start())
+
+
+# ---------- Client IP behind a proxy ----------
+
+def _request(headers=(), peer="192.0.2.1"):
+    """A bare Starlette request with the given headers and TCP peer."""
+    raw = [(k.lower().encode(), v.encode()) for k, v in headers]
+    return Request({"type": "http", "headers": raw, "client": (peer, 1234)})
+
+
+def test_client_ip_counts_proxy_hops_from_the_right(monkeypatch):
+    """The N-th X-Forwarded-For entry from the right; the TCP peer when there is none."""
+    xff = [("X-Forwarded-For", "6.6.6.6, 203.0.113.7, 10.1.1.1")]
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    assert client_ip(_request(xff)) == "10.1.1.1"
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
+    assert client_ip(_request(xff)) == "203.0.113.7"
+    # Header missing or shorter than the hop count: the TCP peer.
+    assert client_ip(_request()) == "192.0.2.1"
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 5)
+    assert client_ip(_request(xff)) == "192.0.2.1"
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 0)
+    assert client_ip(_request(xff)) == "192.0.2.1"
+
+
+def test_proxy_hops_default_depends_on_environment(monkeypatch):
+    """Unset TRUSTED_PROXY_HOPS: 1 in production (behind a host's proxy), else 0."""
+    monkeypatch.setattr(settings, "trusted_proxy_hops", None)
+    monkeypatch.setattr(settings, "environment", "production")
+    assert settings.proxy_hops == 1
+    monkeypatch.setattr(settings, "environment", "development")
+    assert settings.proxy_hops == 0

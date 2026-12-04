@@ -26,6 +26,8 @@ Abre http://localhost:8000. En este modo no se envía ningún correo: el código
 
 El archivo de compose trae un `SECRET_KEY` de relleno para que arranque sin configurar nada. Sirve para probar el proyecto en local, y la app se niega a arrancar con él en producción. Para usar tu propia configuración (una clave real, Gmail o Brevo), copia `.env.example` a `.env` y edítalo: compose lo lee automáticamente.
 
+El `.env` opcional (`env_file` con `required: false`) requiere Docker Compose 2.24 o superior; compruébalo con `docker compose version`.
+
 ## Cómo funciona el inicio de sesión
 
 ```mermaid
@@ -54,7 +56,7 @@ sequenceDiagram
 - **Códigos OTP** guardados como un HMAC con `SECRET_KEY`, nunca en texto plano. Cada uno sirve una vez, vence a los 15 minutos y se anula tras 5 intentos fallidos; un código nuevo anula el anterior.
 - **El inicio de sesión no revela cuentas:** un correo desconocido y una contraseña incorrecta reciben la misma respuesta y tardan lo mismo, y pedir un reenvío responde igual exista o no la cuenta. (El registro sí indica si un correo ya está en uso.)
 - **Sesiones:** se guarda el SHA-256 de cada JWT, así que el logout y el refresh revocan el token antes de que venza. Cambiar la contraseña cierra las demás sesiones.
-- **Límites de peticiones** por IP y ruta en registro, login, verificación y reenvío del OTP, más 60 segundos de espera entre códigos.
+- **Límites de peticiones** por IP y ruta en registro, login, verificación y reenvío del OTP, más 60 segundos de espera entre códigos. Detrás de un proxy, la IP del cliente se lee de `X-Forwarded-For` contando `TRUSTED_PROXY_HOPS` entradas desde la derecha, así que un cliente no puede saltarse el límite falsificando las primeras entradas del encabezado (ver [Despliegue](#despliegue)).
 - **Los errores de validación** nunca devuelven los valores enviados, y los errores inesperados responden un 500 genérico.
 
 ## Ejecutar sin Docker
@@ -87,10 +89,11 @@ uvicorn app.main:app --reload
 ## Pruebas
 
 ```bash
+pip install -r requirements-dev.txt   # las dependencias de la app más pytest
 pytest
 ```
 
-32 pruebas: 15 unitarias y 17 de integración. Usan una base en memoria y no envían correos reales.
+36 pruebas: 17 unitarias y 19 de integración. Usan una base en memoria y no envían correos reales.
 
 Además hay 3 pruebas de navegador que manejan la página web en Chromium con [Playwright](https://playwright.dev/python/): registro, errores en los campos, un código equivocado, volver a iniciar sesión durante la espera, la sesión, renovar el token y el vencimiento de la sesión. Arrancan la app por su cuenta y leen el código de su salida:
 
@@ -139,9 +142,10 @@ Estuvo desplegado en Railway durante el curso; ese despliegue ya no está activo
 | `EMAIL_BACKEND` | `brevo_api` |
 | `EMAIL_FROM` | remitente verificado en Brevo |
 | `BREVO_API_KEY` | clave de la API de Brevo |
-| `FORWARDED_ALLOW_IPS` | las IP del proxy del servicio (o `*` si solo el proxy llega a la app), para que el límite de peticiones vea la IP real del cliente |
+| `TRUSTED_PROXY_HOPS` | `1` detrás de un proxy que añade entradas a `X-Forwarded-For` (Render, Railway); `0` si los clientes se conectan directamente a la app. Sin definir, vale `1` con `ENVIRONMENT=production` y `0` en los demás casos (local, `docker compose`) |
+| `FORWARDED_ALLOW_IPS` | opcional, lo lee Uvicorn: las IP del proxy del servicio (o `*` si solo el proxy llega a la app), para que confíe en el `X-Forwarded-Proto` del proxy. El límite de peticiones no depende de ella |
 
-En Railway, cada push a `main` despliega de nuevo; `railway.json` define el comando de arranque y el chequeo en `/health`. Railway bloquea los puertos SMTP en sus planes gratuitos, por eso en producción el correo se envía por la API HTTPS de Brevo. El envío con `smtplib` sigue en el código (`EMAIL_BACKEND=smtp`) y se usa en local con Gmail.
+En Railway, cada push a `main` despliega de nuevo; `railway.json` define el chequeo en `/health` y la política de reinicio, y el comando del Dockerfile arranca la app en el `$PORT` de Railway. Define las variables de arriba en la configuración del servicio, incluidas `TRUSTED_PROXY_HOPS=1` (también el valor por defecto en producción) y, si quieres, `FORWARDED_ALLOW_IPS=*`. Railway bloquea los puertos SMTP en sus planes gratuitos, por eso en producción el correo se envía por la API HTTPS de Brevo. El envío con `smtplib` sigue en el código (`EMAIL_BACKEND=smtp`) y se usa en local con Gmail.
 
 ## Acerca del proyecto
 
