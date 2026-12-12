@@ -1,4 +1,4 @@
-# Two-step authentication with OTP codes — FastAPI
+# Two-step authentication with OTP codes in FastAPI
 
 [![tests](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml)
 
@@ -154,7 +154,7 @@ On Railway, every push to `main` redeploys; `railway.json` sets the `/health` ch
 | | |
 |---|---|
 | Author | Erick Fabián Donado Fonseca |
-| Course | Software Development — midterm project |
+| Course | Software Development, midterm project |
 | Instructor | Rafael Bladimir Pérez Meriño |
 | University | Universidad Simón Bolívar, Barranquilla |
 

@@ -1,4 +1,4 @@
-# Sistema de Autenticación con OTP — FastAPI
+# Autenticación en dos pasos con códigos OTP en FastAPI
 
 [![tests](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/otp-auth-fastapi/actions/workflows/tests.yml)
 
@@ -154,7 +154,7 @@ En Railway, cada push a `main` despliega de nuevo; `railway.json` define el cheq
 | | |
 |---|---|
 | Autor | Erick Fabián Donado Fonseca |
-| Asignatura | Desarrollo de Software — Parcial |
+| Asignatura | Desarrollo de Software, parcial |
 | Docente | Rafael Bladimir Pérez Meriño |
 | Universidad | Universidad Simón Bolívar, Barranquilla |
 
