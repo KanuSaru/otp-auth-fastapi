@@ -110,6 +110,12 @@ def home() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    """Browsers ask for this path even when the page links its icons."""
+    return FileResponse(STATIC_DIR / "favicon.ico")
+
+
 @app.get("/info", tags=["Status"])
 def info() -> dict:
     """Basic information about the API and the OTP timings.
