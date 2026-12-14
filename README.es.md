@@ -158,4 +158,4 @@ En Railway, cada push a `main` despliega de nuevo; `railway.json` define el cheq
 | Docente | Rafael Bladimir Pérez Meriño |
 | Universidad | Universidad Simón Bolívar, Barranquilla |
 
-**Informe técnico completo:** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf). Explica la arquitectura, el modelo de datos, la implementación, las medidas de seguridad, las pruebas, el despliegue y las evidencias de funcionamiento. Después de la entrega, el código, la interfaz web y los mensajes de la API pasaron al inglés, y luego se mejoraron la interfaz y se agregó Docker; el informe conserva las capturas de la versión anterior en español.
+**Informe técnico completo:** [`docs/midterm-report.pdf`](docs/midterm-report.pdf). Explica la arquitectura, el modelo de datos, la implementación, las medidas de seguridad, las pruebas, el despliegue y las evidencias de funcionamiento. Después de la entrega, el código, la interfaz web y los mensajes de la API pasaron al inglés, y luego se mejoraron la interfaz y se agregó Docker; el informe conserva las capturas de la versión anterior en español.

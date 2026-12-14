@@ -158,4 +158,4 @@ On Railway, every push to `main` redeploys; `railway.json` sets the `/health` ch
 | Instructor | Rafael Bladimir Pérez Meriño |
 | University | Universidad Simón Bolívar, Barranquilla |
 
-**Full technical report (in Spanish):** [`docs/Informe-Parcial-OTP-FastAPI.pdf`](docs/Informe-Parcial-OTP-FastAPI.pdf). It covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, and the web page and Docker setup were improved later, so its screenshots show the earlier Spanish version.
+**Full technical report (in Spanish):** [`docs/midterm-report.pdf`](docs/midterm-report.pdf). It covers the architecture, data model, implementation, security measures, tests, deployment and evidence that it works. It was submitted in Spanish; the code, web page and API messages were switched to English afterwards, and the web page and Docker setup were improved later, so its screenshots show the earlier Spanish version.
